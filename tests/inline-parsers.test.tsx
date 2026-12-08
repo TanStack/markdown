@@ -73,6 +73,20 @@ describe('source-level inline parsers', () => {
     expect(second.mock.calls[0]![0]).toMatchObject({ source: 'ordinary **text** @ tail', index: 18 })
   })
 
+  it('lets a parser registered for a backslash claim it before the built-in escape', () => {
+    const texParens: MarkdownExtension = { name: 'tex-parens', inlineParser: {
+      markers: '\\',
+      parse({ source, index }) {
+        if (!source.startsWith('\\(', index)) return
+        const end = source.indexOf('\\)', index + 2)
+        if (end === -1) return
+        return { length: end + 2 - index, node: { type: 'inlineCode', value: source.slice(index + 2, end) } }
+      },
+    } }
+    expect(renderAll('area \\(\\pi r^2\\), \\*escaped\\*, \\(unclosed and a\\\nbreak', { extensions: [texParens] }))
+      .toBe('<p>area <code>\\pi r^2</code>, *escaped*, (unclosed and a<br>break</p>')
+  })
+
   it.each(['[', ']', '-', '^', '§'])('treats marker characters literally: %s', marker => {
     const extensions: MarkdownExtension[] = [{ name: 'single', inlineParser: {
       markers: marker,
