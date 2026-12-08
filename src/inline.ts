@@ -60,21 +60,6 @@ function parseInlineRaw(
     const char = value[index]!
     const next = value[index + 1]
 
-    if (char === '\\') {
-      if (next === '\n') {
-        pushText()
-        nodes.push({ type: 'break' })
-        index += 2
-        continue
-      }
-
-      if (next && /[!-/:-@\[-`{-~]/.test(next)) {
-        text += next
-        index += 2
-        continue
-      }
-    }
-
     if (char === '`') {
       const tickCount = countRun(value, index, '`')
       const close = findClosingRun(value, index + tickCount, '`', tickCount, budget)
@@ -194,6 +179,22 @@ function parseInlineRaw(
         pushText()
         nodes.push({ type: 'inlineHtml', value: value.slice(index, close + 1) })
         index = close + 1
+        continue
+      }
+    }
+
+    // After extensions, so one registered for `\` can claim backslash syntax (LaTeX `\(…\)`) before it is unescaped.
+    if (char === '\\') {
+      if (next === '\n') {
+        pushText()
+        nodes.push({ type: 'break' })
+        index += 2
+        continue
+      }
+
+      if (next && /[!-/:-@\[-`{-~]/.test(next)) {
+        text += next
+        index += 2
         continue
       }
     }
