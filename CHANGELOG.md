@@ -1,5 +1,11 @@
 # @tanstack/markdown
 
+## 1.2.2
+
+### Patch Changes
+
+- 34b7123: Run inline extensions registered for `\` before the built-in escape, so LaTeX `\(…\)` and `\[…\]` math extensions can see the backslash.
+
 ## 1.2.1
 
 ### Patch Changes

@@ -9,7 +9,7 @@ metadata:
   type: framework
   library: '@tanstack/markdown'
   framework: 'octane'
-  library_version: '1.2.1'
+  library_version: '1.2.2'
 requires:
   - 'render-markdown'
 sources:
