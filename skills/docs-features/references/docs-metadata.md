@@ -131,6 +131,8 @@ interface TabsMetadata {
 }
 ```
 
+The same JSON holds the attributes written on the block, such as `variant` or one of your own. The generated `tabs` list wins over an attribute named `tabs`.
+
 Each generated panel is:
 
 ```ts

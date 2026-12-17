@@ -89,6 +89,12 @@ The preset transforms these `tabs` variants:
 
 The transforms emit custom element names and JSON `data-*` properties. Your application owns the components and behavior attached to that contract.
 
+`data-attributes` also holds the attributes written on the block, so your component can read one of its own:
+
+```md
+<!-- ::start:tabs kind="select" -->
+```
+
 Package-manager lines without a framework prefix apply to every framework. Each line is a separate command, so this block supplies three commands to the application's package-manager component:
 
 ```md
