@@ -6,6 +6,7 @@ import { parseMarkdown, renderHtml } from '../src/index.js'
 import { docsMarkdownExtensions } from '../src/extensions/docs.js'
 import { Markdown as OctaneMarkdown } from '../src/octane.js'
 import { Markdown as ReactMarkdown } from '../src/react.js'
+import type { ComponentNode } from '../src/types.js'
 
 const docs = docsMarkdownExtensions()
 
@@ -94,6 +95,7 @@ body {}
       name: 'tabs',
       properties: {
         'data-attributes': JSON.stringify({
+          variant: 'files',
           tabs: [
             { slug: 'file-0', name: 'app.tsx' },
             { slug: 'file-1', name: 'styles.css' },
@@ -103,6 +105,19 @@ body {}
     })
     expect(renderHtml(document)).toContain('data-files-meta=')
     expect(renderHtml(document)).toContain('<md-tab-panel data-tab-slug="file-0" data-tab-index="0">')
+  })
+
+  it.each([
+    ['heading', 'kind="select"', '## Vite\n\nOne', { kind: 'select' }, 'vite', 'Vite'],
+    ['bundler', 'variant="bundler" kind="select"', '## Vite\n\nOne', { variant: 'bundler', kind: 'select' }, 'vite', 'vite'],
+    ['file', 'variant="files" kind="select"', '```ts file="a.ts"\n```', { variant: 'files', kind: 'select' }, 'file-0', 'a.ts'],
+  ])('keeps the attributes of %s tabs beside the list of tabs', (_, source, body, attributes, slug, name) => {
+    const document = parseMarkdown(`<!-- ::start:tabs ${source} tabs="own" -->\n\n${body}\n\n<!-- ::end:tabs -->`, {
+      extensions: docs,
+    })
+    const tabs = document.children[0] as ComponentNode
+
+    expect(JSON.parse(tabs.properties!['data-attributes']!)).toEqual({ ...attributes, tabs: [{ slug, name }] })
   })
 
   it('transforms package-manager tabs', () => {

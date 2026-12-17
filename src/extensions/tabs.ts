@@ -24,7 +24,7 @@ export function transformFileTabs(node: ComponentNode): ComponentNode {
     ...node,
     properties: {
       ...node.properties,
-      'data-attributes': JSON.stringify({ tabs }),
+      'data-attributes': JSON.stringify({ ...node.attributes, tabs }),
       'data-files-meta': JSON.stringify({
         files: files.map(file => ({
           title: file.title || file.file || 'Untitled',
@@ -104,7 +104,7 @@ export function transformBundlerTabs(node: ComponentNode): ComponentNode {
     ...node,
     properties: {
       ...node.properties,
-      'data-attributes': JSON.stringify({ tabs }),
+      'data-attributes': JSON.stringify({ ...node.attributes, tabs }),
       'data-bundler-meta': JSON.stringify({ bundlers: tabs.map(tab => tab.name) }),
     },
     children,
@@ -124,7 +124,7 @@ export function transformHeadingTabs(node: ComponentNode): ComponentNode {
     ...node,
     properties: {
       ...node.properties,
-      'data-attributes': JSON.stringify({ tabs }),
+      'data-attributes': JSON.stringify({ ...node.attributes, tabs }),
     },
     children: sections.map((section, index): ComponentNode => ({
       type: 'component',
