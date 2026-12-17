@@ -9,7 +9,7 @@ metadata:
   type: framework
   library: '@tanstack/markdown'
   framework: 'react'
-  library_version: '1.2.2'
+  library_version: '1.2.3'
 requires:
   - 'render-markdown'
 sources:

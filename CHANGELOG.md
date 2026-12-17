@@ -1,5 +1,11 @@
 # @tanstack/markdown
 
+## 1.2.3
+
+### Patch Changes
+
+- c6ec7fc: Keep the attributes of a `tabs` comment component. Heading, file, and bundler tabs replaced them with the list of tabs, so `<!-- ::start:tabs kind="select" -->` lost `kind`.
+
 ## 1.2.2
 
 ### Patch Changes
