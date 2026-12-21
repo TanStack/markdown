@@ -32,6 +32,12 @@ describe('GitHub issue triage', () => {
     expect(renderAll(source)).toBe(`<p>${expected}</p>`)
   })
 
+  it('keeps a valid strikethrough closer after a long run of literal tildes', () => {
+    const tildes = '~'.repeat(120)
+    expect(renderAll(`~~one ${tildes} two~~`)).toBe(`<p><del>one ${tildes} two</del></p>`)
+    expect(renderAll(`~one ${tildes} two~`)).toBe(`<p><del>one ${tildes} two</del></p>`)
+  })
+
   it.each([
     ['*a **b** c*', '<em>a <strong>b</strong> c</em>'],
     ['*see **the docs** here*', '<em>see <strong>the docs</strong> here</em>'],

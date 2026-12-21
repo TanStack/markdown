@@ -336,7 +336,10 @@ function findDelimiter(value: string, start: number, char: string, length: numbe
     const before = value[index - 1]!
     const after = value[index + length]
     if (char === '~') {
-      if (before === '~' || after === '~') continue
+      if (before === '~' || after === '~') {
+        index += size - 1
+        continue
+      }
       if (length === 1 && /\s/.test(before)) return -1
     } else {
       if (size > 1 && length === 1) {
