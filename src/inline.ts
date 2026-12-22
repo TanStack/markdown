@@ -126,7 +126,7 @@ function parseInlineRaw(
       const parsed = parseLinkish(value, index + Number(image), options, budget)
       if (parsed) {
         const links = budget.links
-        const children = parseInlineRaw(parsed.label, image ? (options.references ? { references: options.references } : {}) : options, budget, !image || 0)
+        const children = parseInlineRaw(parsed.label, image ? (options.references ? { references: options.references } : {}) : options, budget, !image && inLink !== 0 || 0)
         const nested = !image && budget.links !== links
         const defaultUrl = sanitizeUrl(parsed.href)
         const href = options.urlTransform ? options.urlTransform(parsed.href, image ? 'image' : 'link', defaultUrl) : defaultUrl

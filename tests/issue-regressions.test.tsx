@@ -182,6 +182,11 @@ describe('space hard breaks (#42)', () => {
       { type: 'image', src: '/img', alt: 'red\nblue' },
     ])
   })
+  it('keeps words separated in links inside image descriptions', () => {
+    expect(parseInline('![[red  \nblue](/link)](/img)')).toEqual([
+      { type: 'image', src: '/img', alt: 'red\nblue' },
+    ])
+  })
   it('recognizes hard breaks after the inline scan budget runs out', () => {
     const prefix = '['.repeat(200) + 'a'
     expect(parseInline(prefix + '  \nb')).toEqual([
