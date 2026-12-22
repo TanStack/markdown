@@ -32,12 +32,14 @@ interface InlineParseBudget {
 const maxInlineDepth = 32
 const scansPerCharacter = 16
 const inlineMarker = /[\n\\`!\[_*~<]/g
+const literalMarker = /[\n\\]/g
 
 function parseInlineRaw(
   value: string,
   options: ParseOptions,
   budget: InlineParseBudget,
-  inLink = false,
+  // 0 marks an image description, where a hard break stays a newline in the alt text.
+  inLink: boolean | 0 = false,
 ): InlineNode[] {
   if (budget.depth >= maxInlineDepth) return value ? [{ type: 'text', value }] : []
   budget.depth++
@@ -82,7 +84,7 @@ function parseInlineRaw(
     for (const parser of parsers) {
       if (!parser.markers.includes(char) || budget.scans-- <= 0) continue
       const result = parser.parse({
-        source: value, index, options, inLink,
+        source: value, index, options, inLink: !!inLink,
         parseInline: source => parseInlineRaw(source, options, budget, inLink),
       })
       if (!result) continue
@@ -97,11 +99,12 @@ function parseInlineRaw(
     }
 
     if (char === '\n') {
-      const hard = text.endsWith('  ')
+      // Classify from the source line, not text exposed by a rejected link.
+      const hard = /  \r?$/.test(value.substring(index - 3, index))
       // Trim only the current line, so a long paragraph is never flattened per line.
-      done += text.trimEnd()
+      done += /\s/.test(value[index - 1]!) ? text.trimEnd() : text
       text = ''
-      if (hard) {
+      if (hard && inLink !== 0) {
         pushText()
         nodes.push({ type: 'break' })
       } else done += '\n'
@@ -123,7 +126,7 @@ function parseInlineRaw(
       const parsed = parseLinkish(value, index + Number(image), options, budget)
       if (parsed) {
         const links = budget.links
-        const children = parseInlineRaw(parsed.label, image ? (options.references ? { references: options.references } : {}) : options, budget, !image)
+        const children = parseInlineRaw(parsed.label, image ? (options.references ? { references: options.references } : {}) : options, budget, !image || 0)
         const nested = !image && budget.links !== links
         const defaultUrl = sanitizeUrl(parsed.href)
         const href = options.urlTransform ? options.urlTransform(parsed.href, image ? 'image' : 'link', defaultUrl) : defaultUrl
@@ -214,10 +217,11 @@ function parseInlineRaw(
     }
 
     // Reset after recursive parsing; exhausted budgets still allow escapes.
-    marker.lastIndex = index + 1
-    const end = budget.scans > 0 ? marker.exec(value)?.index ?? value.length : value.indexOf('\\', index + 1)
-    text += value.slice(index, end < 0 ? value.length : end)
-    index = end < 0 ? value.length : end
+    const search = budget.scans > 0 ? marker : literalMarker
+    search.lastIndex = index + 1
+    const end = search.exec(value)?.index ?? value.length
+    text += value.slice(index, end)
+    index = end
   }
 
   pushText()

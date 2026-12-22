@@ -6,6 +6,7 @@ import type { OctaneNode } from 'octane'
 import { renderToStaticMarkup as renderOctane } from 'octane/server'
 import { describe, expect, it, vi } from 'vitest'
 import { renderHtml } from '../src/html.js'
+import { parseInline } from '../src/inline.js'
 import { parseMarkdown } from '../src/parser.js'
 import { Markdown as ReactMarkdown } from '../src/react.js'
 import { Markdown as OctaneMarkdown } from '../src/octane.js'
@@ -165,6 +166,29 @@ describe('space hard breaks (#42)', () => {
   it.each(['\n','\r\n','\r'])('recognizes two or more trailing spaces with %j', newline => {
     expect(renderAll(`a  ${newline}b`)).toBe('<p>a<br>b</p>')
     expect(renderAll(`a   ${newline}b`)).toBe('<p>a<br>b</p>')
+  })
+  it('uses source whitespace for hard breaks after rejected links', () => {
+    expect(parseInline('[a  ](javascript:x)\nb')).toEqual([{ type: 'text', value: 'a  \nb' }])
+  })
+  it('recognizes a CRLF hard break in direct inline parsing', () => {
+    expect(parseInline('a  \r\nb')).toEqual([
+      { type: 'text', value: 'a' },
+      { type: 'break' },
+      { type: 'text', value: 'b' },
+    ])
+  })
+  it('keeps words separated in image descriptions', () => {
+    expect(parseInline('![red  \nblue](/img)')).toEqual([
+      { type: 'image', src: '/img', alt: 'red\nblue' },
+    ])
+  })
+  it('recognizes hard breaks after the inline scan budget runs out', () => {
+    const prefix = '['.repeat(200) + 'a'
+    expect(parseInline(prefix + '  \nb')).toEqual([
+      { type: 'text', value: prefix },
+      { type: 'break' },
+      { type: 'text', value: 'b' },
+    ])
   })
   it('preserves soft breaks and terminal whitespace behavior', () => {
     expect(renderAll('a \nb')).toBe('<p>a\nb</p>')
