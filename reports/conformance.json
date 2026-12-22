@@ -1,9 +1,14 @@
 {
-  "generatedAt": "2026-09-30T22:59:29.792Z",
+  "generatedAt": "2026-12-22T07:45:18.042Z",
   "commonMarkVersion": "0.31.2",
   "baseline": 403,
   "lost": [],
-  "gained": [],
+  "gained": [
+    335,
+    336,
+    337,
+    640
+  ],
   "total": 652,
   "passing": [
     12,
@@ -209,6 +214,9 @@
     332,
     333,
     334,
+    335,
+    336,
+    337,
     338,
     339,
     340,
@@ -399,6 +407,7 @@
     628,
     630,
     631,
+    640,
     641,
     644,
     645,
@@ -410,7 +419,7 @@
     651,
     652
   ],
-  "percent": 61.8,
+  "percent": 62.4,
   "sections": [
     {
       "section": "Tabs",
@@ -517,8 +526,8 @@
     {
       "section": "Code spans",
       "total": 22,
-      "passing": 14,
-      "percent": 63.6
+      "passing": 17,
+      "percent": 77.3
     },
     {
       "section": "Emphasis and strong emphasis",
@@ -553,8 +562,8 @@
     {
       "section": "Hard line breaks",
       "total": 15,
-      "passing": 5,
-      "percent": 33.3
+      "passing": 6,
+      "percent": 40
     },
     {
       "section": "Soft line breaks",

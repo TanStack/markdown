@@ -31,7 +31,7 @@ interface InlineParseBudget {
 
 const maxInlineDepth = 32
 const scansPerCharacter = 16
-const inlineMarker = /[\\`!\[_*~<]/g
+const inlineMarker = /[\n\\`!\[_*~<]/g
 
 function parseInlineRaw(
   value: string,
@@ -48,11 +48,12 @@ function parseInlineRaw(
   const nodes: InlineNode[] = []
   let index = 0
   let text = ''
+  let done = ''
 
   const pushText = () => {
-    if (text) {
-      nodes.push({ type: 'text', value: text })
-      text = ''
+    if (done || text) {
+      nodes.push({ type: 'text', value: done + text })
+      text = done = ''
     }
   }
 
@@ -93,6 +94,19 @@ function parseInlineRaw(
       if (hasLink(result.node)) budget.links++
       index += result.length
       continue scan
+    }
+
+    if (char === '\n') {
+      const hard = text.endsWith('  ')
+      // Trim only the current line, so a long paragraph is never flattened per line.
+      done += text.trimEnd()
+      text = ''
+      if (hard) {
+        pushText()
+        nodes.push({ type: 'break' })
+      } else done += '\n'
+      index++
+      continue
     }
 
     if (char === '[' || (char === '!' && next === '[')) {

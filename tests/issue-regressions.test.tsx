@@ -160,3 +160,34 @@ describe('GitHub issue triage', () => {
     expect(normalizeStaticMarkup(octane)).toBe(normalizeStaticMarkup(react))
   })
 })
+
+describe('space hard breaks (#42)', () => {
+  it.each(['\n','\r\n','\r'])('recognizes two or more trailing spaces with %j', newline => {
+    expect(renderAll(`a  ${newline}b`)).toBe('<p>a<br>b</p>')
+    expect(renderAll(`a   ${newline}b`)).toBe('<p>a<br>b</p>')
+  })
+  it('preserves soft breaks and terminal whitespace behavior', () => {
+    expect(renderAll('a \nb')).toBe('<p>a\nb</p>')
+    expect(renderAll('a\nb')).toBe('<p>a\nb</p>')
+    expect(renderAll('a  ')).toBe('<p>a</p>')
+    expect(renderAll('`a  \nb`')).toBe('<p><code>a   b</code></p>')
+  })
+})
+
+describe('space hard breaks in containers (#42)', () => {
+  it.each([
+    ['> a  \n> b', '<blockquote>\n<p>a<br>b</p>\n</blockquote>'],
+    ['- a  \n  b', '<ul>\n<li>a<br>b</li>\n</ul>'],
+    ['*a  \nb*', '<p><em>a<br>b</em></p>'],
+    ['a \t\nb', '<p>a\nb</p>'],
+    ['a\t  \nb', '<p>a<br>b</p>'],
+  ])('preserves structure in %j', (source, expected) => {
+    expect(renderAll(source)).toBe(expected)
+  })
+})
+
+it('preserves custom inline parser ownership of newline markers', () => {
+  expect(renderAll('a\nb', { extensions: [{ name: 'newline', inlineParser: {
+    markers: '\n', parse: () => ({ length: 1, node: { type: 'text', value: '|' } }),
+  } }] })).toBe('<p>a|b</p>')
+})
