@@ -1,5 +1,11 @@
 # @tanstack/markdown
 
+## 1.2.4
+
+### Patch Changes
+
+- 0b22041: Keep spaced asterisks in expressions like `3 * 12 and 5 * 7` as text, including inside emphasis.
+
 ## 1.2.3
 
 ### Patch Changes
