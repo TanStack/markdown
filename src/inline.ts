@@ -349,7 +349,7 @@ function findDelimiter(value: string, start: number, char: string, length: numbe
           continue
         }
       }
-      if (char === '*' && /\s/.test(before)) {
+      if (char === '*' && (length < 2 || size < 4) && /\s/.test(before)) {
         index += size - 1
         continue
       }

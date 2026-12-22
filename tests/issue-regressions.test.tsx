@@ -32,6 +32,10 @@ describe('GitHub issue triage', () => {
     expect(renderAll(source)).toBe(`<p>${expected}</p>`)
   })
 
+  it('keeps splitting a double-asterisk run that closes one strong span and opens the next', () => {
+    expect(renderAll('**item has ****changed**: text')).toBe('<p><strong>item has </strong><strong>changed</strong>: text</p>')
+  })
+
   it('keeps a valid strikethrough closer after a long run of literal tildes', () => {
     const tildes = '~'.repeat(120)
     expect(renderAll(`~~one ${tildes} two~~`)).toBe(`<p><del>one ${tildes} two</del></p>`)
