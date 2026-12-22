@@ -22,6 +22,27 @@ function renderAll(source: string | MarkdownDocument, options: RenderOptions = {
 
 describe('GitHub issue triage', () => {
   it.each([
+    ['3 * 12 and 5 * 7', '3 * 12 and 5 * 7'],
+    ['a * b* and *c*', 'a * b* and <em>c</em>'],
+    ['*3 * 4* is 12', '<em>3 * 4</em> is 12'],
+    ['*3 ** 4*', '<em>3 ** 4</em>'],
+    ['a ** b ** c', 'a ** b ** c'],
+    ['a *** b *** c', 'a *** b *** c'],
+  ])('ignores asterisks that would open before or close after whitespace: %s (#28)', (source, expected) => {
+    expect(renderAll(source)).toBe(`<p>${expected}</p>`)
+  })
+
+  it('keeps splitting a double-asterisk run that closes one strong span and opens the next', () => {
+    expect(renderAll('**item has ****changed**: text')).toBe('<p><strong>item has </strong><strong>changed</strong>: text</p>')
+  })
+
+  it('keeps a valid strikethrough closer after a long run of literal tildes', () => {
+    const tildes = '~'.repeat(120)
+    expect(renderAll(`~~one ${tildes} two~~`)).toBe(`<p><del>one ${tildes} two</del></p>`)
+    expect(renderAll(`~one ${tildes} two~`)).toBe(`<p><del>one ${tildes} two</del></p>`)
+  })
+
+  it.each([
     ['*a **b** c*', '<em>a <strong>b</strong> c</em>'],
     ['*see **the docs** here*', '<em>see <strong>the docs</strong> here</em>'],
     ['_italic __bold__ tail_', '<em>italic <strong>bold</strong> tail</em>'],
