@@ -203,10 +203,31 @@ describe('space hard breaks (#42)', () => {
       { type: 'image', src: '/img', alt: 'red\nblue' },
     ])
   })
+  it('keeps backslash breaks as newlines in image descriptions', () => {
+    expect(parseInline('![red\\\nblue](/img)')).toEqual([
+      { type: 'image', src: '/img', alt: 'red\nblue' },
+    ])
+  })
   it('keeps words separated in links inside image descriptions', () => {
     expect(parseInline('![[red  \nblue](/link)](/img)')).toEqual([
       { type: 'image', src: '/img', alt: 'red\nblue' },
     ])
+  })
+  it('preserves hard breaks in the fallback for a rejected image', () => {
+    const options = { urlTransform: () => null }
+    const children = [
+      { type: 'text', value: 'red' },
+      { type: 'break' },
+      { type: 'text', value: 'blue' },
+    ]
+    expect(parseInline('![red  \nblue](/img)', options)).toEqual(children)
+    expect(parseInline('![[red  \nblue](/link)](/img)', options)).toEqual([
+      { type: 'link', href: '/link', children },
+    ])
+    expect(renderAll('![red  \nblue](/img)', options)).toBe('<p>red<br>blue</p>')
+    expect(renderAll('![[red  \nblue](/link)](/img)', {
+      urlTransform: (url, kind) => kind === 'image' ? null : url,
+    })).toBe('<p><a href="/link">red<br>blue</a></p>')
   })
   it('recognizes hard breaks after the inline scan budget runs out', () => {
     const prefix = '['.repeat(200) + 'a'

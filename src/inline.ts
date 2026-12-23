@@ -38,8 +38,7 @@ function parseInlineRaw(
   value: string,
   options: ParseOptions,
   budget: InlineParseBudget,
-  // 0 marks an image description, where a hard break stays a newline in the alt text.
-  inLink: boolean | 0 = false,
+  inLink = false,
 ): InlineNode[] {
   if (budget.depth >= maxInlineDepth) return value ? [{ type: 'text', value }] : []
   budget.depth++
@@ -84,7 +83,7 @@ function parseInlineRaw(
     for (const parser of parsers) {
       if (!parser.markers.includes(char) || budget.scans-- <= 0) continue
       const result = parser.parse({
-        source: value, index, options, inLink: !!inLink,
+        source: value, index, options, inLink,
         parseInline: source => parseInlineRaw(source, options, budget, inLink),
       })
       if (!result) continue
@@ -104,7 +103,7 @@ function parseInlineRaw(
       // Trim only the current line, so a long paragraph is never flattened per line.
       done += /\s/.test(value[index - 1]!) ? text.trimEnd() : text
       text = ''
-      if (hard && inLink !== 0) {
+      if (hard) {
         pushText()
         nodes.push({ type: 'break' })
       } else done += '\n'
@@ -126,7 +125,7 @@ function parseInlineRaw(
       const parsed = parseLinkish(value, index + Number(image), options, budget)
       if (parsed) {
         const links = budget.links
-        const children = parseInlineRaw(parsed.label, image ? (options.references ? { references: options.references } : {}) : options, budget, !image && inLink !== 0 || 0)
+        const children = parseInlineRaw(parsed.label, image ? (options.references ? { references: options.references } : {}) : options, budget, !image)
         const nested = !image && budget.links !== links
         const defaultUrl = sanitizeUrl(parsed.href)
         const href = options.urlTransform ? options.urlTransform(parsed.href, image ? 'image' : 'link', defaultUrl) : defaultUrl
