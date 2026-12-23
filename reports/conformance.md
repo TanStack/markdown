@@ -1,6 +1,6 @@
 # Conformance Report
 
-Generated: 2026-12-23T00:18:27.214Z
+Generated: 2026-12-23T00:34:05.484Z
 
 This is compatibility accounting against CommonMark 0.31.2, not a claim of CommonMark conformance.
 

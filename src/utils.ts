@@ -33,7 +33,8 @@ export function stripIndent(value: string, size: number): string {
   return value.slice(index)
 }
 
-export const plainText = (nodes: InlineNode[]): string => nodes.map(node => 'children' in node ? plainText(node.children) : node.type === 'text' || node.type === 'inlineCode' ? node.value : node.type === 'image' ? node.alt : node.type === 'break' ? '\n' : '').join('')
+// Image alt text passes a newline for breaks; heading IDs and other text omit them.
+export const plainText = (nodes: InlineNode[], br = ''): string => nodes.map(node => 'children' in node ? plainText(node.children, br) : node.type === 'text' || node.type === 'inlineCode' ? node.value : node.type === 'image' ? node.alt : node.type === 'break' ? br : '').join('')
 
 export function createSlugger(normalize = headingSlug) {
   const seen = new Map<string, number>()

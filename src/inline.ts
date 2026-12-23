@@ -132,7 +132,7 @@ function parseInlineRaw(
         if (href !== null && (image || (!nested && (href || !parsed.href)))) {
           pushText()
           nodes.push({
-            ...(image ? { type: 'image' as const, src: href, alt: plainText(children) } : { type: 'link' as const, href, children }),
+            ...(image ? { type: 'image' as const, src: href, alt: plainText(children, '\n') } : { type: 'link' as const, href, children }),
             ...(parsed.title ? { title: parsed.title } : {}),
           })
         } else {

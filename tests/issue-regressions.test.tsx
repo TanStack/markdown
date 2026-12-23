@@ -203,6 +203,10 @@ describe('space hard breaks (#42)', () => {
       { type: 'image', src: '/img', alt: 'red\nblue' },
     ])
   })
+  it('keeps heading IDs when a custom parser emits a break', () => {
+    const extensions = [{ name: 'bar', inlineParser: { markers: '|', parse: () => ({ length: 1, node: { type: 'break' as const } }) } }]
+    expect(parseMarkdown('# red|blue', { extensions }).children[0]).toMatchObject({ type: 'heading', id: 'redblue' })
+  })
   it('keeps backslash breaks as newlines in image descriptions', () => {
     expect(parseInline('![red\\\nblue](/img)')).toEqual([
       { type: 'image', src: '/img', alt: 'red\nblue' },
