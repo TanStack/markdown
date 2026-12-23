@@ -153,29 +153,23 @@ function parseInlineRaw(
       }
     }
 
-    if (char === '*' && next === '*' && value[index + 2] === '*') {
-      const close = findDelimiter(value, index + 3, '***', budget)
-      if (close !== -1) {
-        pushText()
-        nodes.push({
-          type: 'emphasis',
-          children: parseInlineRaw(value.slice(index + 1, close + 2), options, budget, inLink),
-        })
-        index = close + 3
-        continue
-      }
-    }
-
-    if (char === '~' && next === '~' && value[index + 2] === '~') {
-      const run = countRun(value, index, '~')
-      text += value.slice(index, index + run)
-      index += run
-      continue
-    }
-
     if (char === '*' || char === '_' || char === '~') {
-      const size = next === char ? 2 : 1
-      const close = char === '_' && !canUseUnderscore(value, index, size, true) ? -1 : findDelimiter(value, index + size, char.repeat(size), budget)
+      let size = countRun(value, index, char)
+      let close = -1
+      if (budget.scans > 0 && size > 2) {
+        if (char === '*' && !/\s/.test(value[index + size]!)) {
+          close = findDelimiter(value, index + 3, char, 3, budget)
+          size = 2
+        }
+        if (char === '_') size = 2
+      }
+      if (close !== -1) {
+        // Leave the inner ** pair for recursive parsing.
+        size = 1
+        close += 2
+      } else if (size <= 2 && (char !== '_' || canUseUnderscore(value[index + size], value[index - 1]))) {
+        close = findDelimiter(value, index + size, char, size, budget)
+      }
       if (close !== -1) {
         pushText()
         nodes.push({
@@ -344,27 +338,41 @@ function findClosingRun(value: string, start: number, char: string, count: numbe
   return -1
 }
 
-function findDelimiter(value: string, start: number, delimiter: string, budget: InlineParseBudget): number {
-  if (delimiter === '~' && /[\s\d]/.test(value[start] ?? '')) return -1
+function findDelimiter(value: string, start: number, char: string, length: number, budget: InlineParseBudget): number {
+  if (char === '~') {
+    if (length === 1 && /[\s\d]/.test(value[start]!)) return -1
+  } else if (char === '*' && /\s/.test(value[start]!)) return -1
   for (let index = start; index < value.length; index++) {
     if (--budget.scans < 0) return -1
     if (value[index] === '\\') {
       index++
       continue
     }
-    if (!value.startsWith(delimiter, index)) continue
-    if (delimiter[0] === '~') {
-      if (value[index - 1] === '~' || value[index + delimiter.length] === '~') continue
-      if (delimiter === '~' && /\s/.test(value[index - 1] ?? '')) return -1
-    } else if (value[index + 1] === delimiter) {
-      const size = countRun(value, index, delimiter, budget)
-      const close = findDelimiter(value, index + size, delimiter.repeat(size), budget)
-      if (close > index + size) {
-        index = close + size - 1
+    if (value[index] !== char) continue
+    const size = countRun(value, index, char, budget)
+    if (size < length) continue
+    const before = value[index - 1]!
+    const after = value[index + length]
+    if (char === '~') {
+      if (before === '~' || after === '~') {
+        index += size - 1
         continue
       }
+      if (length === 1 && /\s/.test(before)) return -1
+    } else {
+      if (size > 1 && length === 1) {
+        const close = findDelimiter(value, index + size, char, size, budget)
+        if (close > index + size) {
+          index = close + size - 1
+          continue
+        }
+      }
+      if (char === '*' && (size < 4 || length === 1) && /\s/.test(before)) {
+        index += size - 1
+        continue
+      }
+      if (char === '_' && !canUseUnderscore(before, after)) continue
     }
-    if (delimiter[0] === '_' && !canUseUnderscore(value, index, delimiter.length, false)) continue
     return index
   }
   return -1
@@ -377,8 +385,6 @@ function findCharacter(value: string, start: number, character: string, budget: 
   return budget.scans < 0 ? -1 : index
 }
 
-function canUseUnderscore(value: string, index: number, size: number, opening: boolean): boolean {
-  const inside = value[opening ? index + size : index - 1]
-  const outside = value[opening ? index - 1 : index + size]
-  return inside !== undefined && !/\s/.test(inside) && (outside === undefined || /[^\p{L}\p{N}]/u.test(outside))
+function canUseUnderscore(inside = ' ', outside = ''): boolean {
+  return !/\s/.test(inside) && !/[\p{L}\p{N}]/u.test(outside)
 }

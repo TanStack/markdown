@@ -1,6 +1,6 @@
 # AST and Options Reference
 
-This reference targets `@tanstack/markdown@1.2.3`. Shared public types are
+This reference targets `@tanstack/markdown@1.2.4`. Shared public types are
 exported from `@tanstack/markdown`.
 
 ## Entry Points
