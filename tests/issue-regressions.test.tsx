@@ -49,6 +49,14 @@ describe('GitHub issue triage', () => {
     expect(renderHtml('- ```\n  [^1]: note\n  ```\n\nx[^1]')).not.toContain('data-footnotes')
   })
 
+  it.each([
+    ['an ordered marker that cannot interrupt a paragraph', 'text\n2. ```\n\n   [r]: /u\n\n[r]', {}],
+    ['a marker line inside raw HTML', '<div>\n- ```\n  </div>\n\n  [r]: /u\n\n[r]', { allowHtml: true }],
+    ['a marker line inside an HTML comment', '<!--\n\n- ```\n-->\n\n[r]: /u\n\n[r]', { allowHtml: true }],
+  ])('keeps definitions after %s (#60)', (_, source, options) => {
+    expect(renderHtml(source, options)).toContain('<p><a href="/u">r</a></p>')
+  })
+
   it('keeps splitting a double-asterisk run that closes one strong span and opens the next', () => {
     expect(renderAll('**item has ****changed**: text')).toBe('<p><strong>item has </strong><strong>changed</strong>: text</p>')
   })

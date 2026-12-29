@@ -35,7 +35,7 @@ export function parseMarkdown(markdown: string, options: ParseOptions = {}): Mar
     }
   }
 
-  const { lines: content, references, footnotes } = extractDefinitions(lines)
+  const { lines: content, references, footnotes } = extractDefinitions(lines, options.allowHtml)
   const footnoteOrder: string[] = []
   const footnoteCounts: Record<string, number> = Object.create(null)
   const hasReferences = Object.keys(references).length
@@ -369,13 +369,15 @@ function parseCodeInfo(info: string): Omit<CodeBlockNode, 'type' | 'value'> {
   }
 }
 
-function extractDefinitions(lines: string[]) {
+function extractDefinitions(lines: string[], allowHtml?: boolean) {
   const references: NonNullable<ParseOptions['references']> = Object.create(null)
   const footnotes: NonNullable<ParseOptions['footnotes']> = Object.create(null)
   const footnoteIds = createSlugger(footnoteId)
   const remaining: string[] = []
   let activeFence = ''
   let fenceIndent = 0
+  let block = 0
+  let scanned = 0
   let index = 0
 
   while (index < lines.length) {
@@ -386,7 +388,29 @@ function extractDefinitions(lines: string[]) {
     let body = activeFence ? line.slice(fenceIndent) : line
     let indent = 0
     if (!activeFence && /[`~]{3}/.test(line)) {
-      for (let marker; (marker = listMarker(body)); body = marker.content) indent += marker.contentIndent
+      // Follow markers only where the block parser opens a list: not inside
+      // raw HTML, and not an ordered marker other than 1 after paragraph text.
+      // Each line is checked for blankness at most once.
+      for (let i = index; i > scanned; i--) {
+        if (isBlank(lines[i - 1]!)) {
+          block = i
+          break
+        }
+      }
+      scanned = index
+      const start = lines[block]!
+      for (
+        let marker = listMarker(body), depth = 1;
+        marker &&
+        depth < maxBlockDepth &&
+        (depth > 1 ||
+          block === index ||
+          (!(allowHtml && /^ {0,3}<[A-Za-z!/]/.test(start)) && (isBlockStart(line) || listMarker(start))));
+        marker = listMarker(body), depth++
+      ) {
+        indent += marker.contentIndent
+        body = marker.content
+      }
     }
     const fence = (!activeFence || body.includes(activeFence)) && fenceStart.exec(body)
     if (fence) {
