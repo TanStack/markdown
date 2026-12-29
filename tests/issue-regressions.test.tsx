@@ -32,6 +32,23 @@ describe('GitHub issue triage', () => {
     expect(renderAll(source)).toBe(`<p>${expected}</p>`)
   })
 
+  it.each([
+    ['1. ```yaml\n   [section]: value\n   ```', '[section]: value'],
+    ['- ```\n  [a]: b\n  c\n  ```', '[a]: b\nc'],
+    ['- ```\n  [^1]: note\n  ```', '[^1]: note'],
+    ['- a\n  - ```\n    [a]: b\n    ```', '[a]: b'],
+  ])('keeps definition-like lines in a fence that opens on a list marker line: %s (#60)', (source, code) => {
+    const html = renderHtml(source)
+    expect(html).toContain(`>${code}</code></pre>`)
+  })
+
+  it('finds definitions after a fence that opens on a list marker line (#60)', () => {
+    expect(renderHtml('- ```\n  x\n  ```\n\nsee [r]\n\n[r]: /u')).toContain('<p>see <a href="/u">r</a></p>')
+    expect(renderHtml('- ```\n  x\n\nafter [r]\n\n[r]: /u')).toContain('<p>after <a href="/u">r</a></p>')
+    expect(renderHtml('- ```\n  x\n```\n[a]: b\n```\n\n[a]')).toContain('>[a]: b</code></pre>')
+    expect(renderHtml('- ```\n  [^1]: note\n  ```\n\nx[^1]')).not.toContain('data-footnotes')
+  })
+
   it('keeps splitting a double-asterisk run that closes one strong span and opens the next', () => {
     expect(renderAll('**item has ****changed**: text')).toBe('<p><strong>item has </strong><strong>changed</strong>: text</p>')
   })

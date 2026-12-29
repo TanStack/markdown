@@ -375,14 +375,25 @@ function extractDefinitions(lines: string[]) {
   const footnoteIds = createSlugger(footnoteId)
   const remaining: string[] = []
   let activeFence = ''
+  let fenceIndent = 0
   let index = 0
 
   while (index < lines.length) {
     const line = lines[index]!
-    const fence = (!activeFence || line.includes(activeFence)) && fenceStart.exec(line)
+    // A less indented line ends the list item, and its fence with it.
+    if (activeFence && /\S/.test(line.slice(0, fenceIndent))) activeFence = ''
+    // A fence can open after list markers on the same line.
+    let body = activeFence ? line.slice(fenceIndent) : line
+    let indent = 0
+    if (!activeFence && /[`~]{3}/.test(line)) {
+      for (let marker; (marker = listMarker(body)); body = marker.content) indent += marker.contentIndent
+    }
+    const fence = (!activeFence || body.includes(activeFence)) && fenceStart.exec(body)
     if (fence) {
-      if (!activeFence) activeFence = fence[2]!
-      else if (fence[2]!.startsWith(activeFence) && isBlank(fence[3]!)) activeFence = ''
+      if (!activeFence) {
+        activeFence = fence[2]!
+        fenceIndent = indent
+      } else if (fence[2]!.startsWith(activeFence) && isBlank(fence[3]!)) activeFence = ''
     } else if (!activeFence) {
       const footnote = line.match(/^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/)
       if (footnote) {
