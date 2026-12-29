@@ -180,4 +180,17 @@ describe('GitHub issue triage', () => {
     expect(normalizeStaticMarkup(react)).toBe(normalizeStaticMarkup(renderHtml(document, htmlOptions)))
     expect(normalizeStaticMarkup(octane)).toBe(normalizeStaticMarkup(react))
   })
+
+  it.each([
+    ['- a\n\t- b', '<ul><li>a<ul><li>b</li></ul></li></ul>'],
+    ['- a\n\t- b\n\t\t- c', '<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li></ul>'],
+    [' - a\n\t- b', '<ul><li>a<ul><li>b</li></ul></li></ul>'],
+    ['- a\n\n\tb', '<ul><li><p>a</p><p>b</p></li></ul>'],
+    ['1. a\n\n\tb\n2. c', '<ol><li><p>a</p><p>b</p></li><li><p>c</p></li></ol>'],
+    ['- a\n\n\t```\n\tcode\n\t```', '<ul><li><p>a</p><pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">code</code></pre></li></ul>'],
+    ['- a\n\n  ```go\n  \tfmt.Println()\n  ```', '<ul><li><p>a</p><pre class="tm-code" data-lang="go"><code class="language-go">\tfmt.Println()</code></pre></li></ul>'],
+    ['- a\n\n\t```\n\t\tcode\n\t```', '<ul><li><p>a</p><pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">\tcode</code></pre></li></ul>'],
+  ])('treats tabs in list indentation as tab stops of 4 columns (#58): %j', (source, expected) => {
+    expect(renderAll(source).replace(/\n/g, '')).toBe(expected)
+  })
 })

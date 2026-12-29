@@ -473,7 +473,7 @@ function listMarker(line: string):
 
   const marker = match[2]!
   const ordered = marker.length > 1
-  const indent = match[1]!.length
+  const indent = leadingSpaces(match[1]!)
   return {
     ordered,
     ...(ordered && { number: Number.parseInt(marker, 10) }),
@@ -485,7 +485,9 @@ function listMarker(line: string):
 }
 
 function leadingSpaces(line: string): number {
-  return /^ */.exec(line)![0].length
+  let column = 0
+  for (const char of /^[ \t]*/.exec(line)![0]) column += char === ' ' ? 1 : 4 - (column % 4)
+  return column
 }
 
 function isBlockStart(line: string, next?: string): boolean {

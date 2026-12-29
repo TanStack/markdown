@@ -29,8 +29,9 @@ export function isBlank(value: string): boolean {
 
 export function stripIndent(value: string, size: number): string {
   let index = 0
-  while (index < value.length && index < size && value[index] === ' ') index++
-  return value.slice(index)
+  let column = 0
+  while (column < size && (value[index] === ' ' || value[index] === '\t')) column += value[index++] === ' ' ? 1 : 4 - (column % 4)
+  return ' '.repeat(Math.max(column - size, 0)) + value.slice(index)
 }
 
 export function plainText(nodes: InlineNode[]): string {
