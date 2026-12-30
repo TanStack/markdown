@@ -200,6 +200,7 @@ describe('GitHub issue triage', () => {
     ['> -  a\n>\n>\t\tb', '<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote>'],
     ['> ```\n> \tcode\n> ```', '<blockquote><pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">\tcode</code></pre></blockquote>'],
     ['-\t\n  - b', '<ul><li><ul><li>b</li></ul></li></ul>'],
+    ['> ```\n> \tx\n > \ty\n> ```', '<blockquote><pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">\tx\ty</code></pre></blockquote>'],
   ])('treats tabs in list indentation as tab stops of 4 columns (#58): %j', (source, expected) => {
     expect(renderAll(source).replace(/\n/g, '')).toBe(expected)
   })

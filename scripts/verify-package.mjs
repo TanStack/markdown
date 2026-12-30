@@ -57,9 +57,9 @@ console.log('Packed exports, serialized AST, React SSR, and safe URLs passed')
   const bundle = await build({ stdin: { contents: "import * as entry from '@tanstack/markdown/html/streaming'; console.log(entry)", resolveDir: directory, loader: 'ts' }, bundle: true, write: false, minify: true, treeShaking: true, platform: 'browser', format: 'esm', target: 'es2022', external: ['react', 'octane'], logLevel: 'silent' })
   const bytes = bundle.outputFiles[0].contents
   // The new leaf has its own measured ceiling. Existing entry budgets stay unchanged.
-  assert.ok(bytes.length <= 19854, 'Packed streaming HTML namespace minified budget')
-  assert.ok(gzipSync(bytes, { level: 9 }).length <= 8007, 'Packed streaming HTML namespace gzip budget')
-  assert.ok(brotliCompressSync(bytes).length <= 7321, 'Packed streaming HTML namespace Brotli budget')
+  assert.ok(bytes.length <= 19768, 'Packed streaming HTML namespace minified budget')
+  assert.ok(gzipSync(bytes, { level: 9 }).length <= 7973, 'Packed streaming HTML namespace gzip budget')
+  assert.ok(brotliCompressSync(bytes).length <= 7314, 'Packed streaming HTML namespace Brotli budget')
   await writeFile(join(directory, 'verify.ts'), `import { parseMarkdown, renderHtml, type MarkdownDocument, type InlineParser } from '@tanstack/markdown'; import { Markdown, type MarkdownProps } from '@tanstack/markdown/react'; import { createStreamingHtmlRenderer, type StreamingHtmlRenderer } from '@tanstack/markdown/html/streaming'; const session: StreamingHtmlRenderer = createStreamingHtmlRenderer(); session.render('# Typed'); session.render(parseMarkdown('# AST'), { allowHtml: false }); session.reset(); const document: MarkdownDocument = parseMarkdown('# Typed'); const props: MarkdownProps = { children: document }; renderHtml(document); void Markdown; void props; const parser: InlineParser = { markers: '@', parse: context => ({ length: 1, node: { type: 'text', value: context.source.slice(context.index, context.index + 1) } }) }; parseMarkdown('@', { extensions: [{ name: 'typed', inlineParser: parser }] });`)
   run(process.execPath, ['node_modules/typescript/bin/tsc', '--noEmit', '--strict', '--module', 'NodeNext', '--moduleResolution', 'NodeNext', '--target', 'ES2022', 'verify.ts'])
 } finally {

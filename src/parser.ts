@@ -202,16 +202,9 @@ function createBlockParser(
         if (!isBlank(line)) break
         looseBlocks = true
       }
-      let content = match?.[2] ?? ''
-      // Tabs after the quote marker keep their source tab stops.
-      if (/^[ \t]*\t/.test(content)) {
-        const column = (columnOffset + indentWidth(match![1]!, columnOffset)) % 4
-        offset ??= column
-        if (column !== offset) {
-          const indent = /^[ \t]*/.exec(content)![0]
-          content = ' '.repeat(indentWidth(indent, column)) + content.slice(indent.length)
-        }
-      }
+      const content = match?.[2] ?? ''
+      // Tabs after the quote marker keep the tab stops of the first tab-indented line.
+      if (/^[ \t]*\t/.test(content)) offset ??= (columnOffset + indentWidth(match![1]!, columnOffset)) % 4
       quoted.push(content)
       cursor++
     }
