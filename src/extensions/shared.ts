@@ -13,7 +13,7 @@ export function blocksToText(blocks: BlockNode[]): string {
       switch (block.type) {
         case 'paragraph':
         case 'heading':
-          return plainText(block.children)
+          return plainText(block.children, '\n')
         case 'code':
           return block.value
         case 'list':

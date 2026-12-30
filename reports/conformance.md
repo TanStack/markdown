@@ -1,12 +1,12 @@
 # Conformance Report
 
-Generated: 2026-09-30T22:59:29.795Z
+Generated: 2026-12-23T00:34:05.484Z
 
 This is compatibility accounting against CommonMark 0.31.2, not a claim of CommonMark conformance.
 
-- exact normalized matches: 403/652 (61.8%)
+- exact normalized matches: 414/652 (63.5%)
 - preserved baseline examples: 403/403
-- newly matching examples: 0
+- newly matching examples: 11
 
 | Section | Passing | Total | Percent |
 | :--- | ---: | ---: | ---: |
@@ -27,12 +27,12 @@ This is compatibility accounting against CommonMark 0.31.2, not a claim of Commo
 | List items | 27 | 48 | 56.3% |
 | Lists | 20 | 26 | 76.9% |
 | Inlines | 1 | 1 | 100% |
-| Code spans | 14 | 22 | 63.6% |
-| Emphasis and strong emphasis | 80 | 132 | 60.6% |
+| Code spans | 17 | 22 | 77.3% |
+| Emphasis and strong emphasis | 87 | 132 | 65.9% |
 | Links | 68 | 90 | 75.6% |
 | Images | 22 | 22 | 100% |
 | Autolinks | 4 | 19 | 21.1% |
 | Raw HTML | 9 | 20 | 45% |
-| Hard line breaks | 5 | 15 | 33.3% |
+| Hard line breaks | 6 | 15 | 40% |
 | Soft line breaks | 2 | 2 | 100% |
 | Textual content | 3 | 3 | 100% |

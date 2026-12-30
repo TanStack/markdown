@@ -6,6 +6,7 @@ import type { OctaneNode } from 'octane'
 import { renderToStaticMarkup as renderOctane } from 'octane/server'
 import { describe, expect, it, vi } from 'vitest'
 import { renderHtml } from '../src/html.js'
+import { parseInline } from '../src/inline.js'
 import { parseMarkdown } from '../src/parser.js'
 import { Markdown as ReactMarkdown } from '../src/react.js'
 import { Markdown as OctaneMarkdown } from '../src/octane.js'
@@ -180,4 +181,88 @@ describe('GitHub issue triage', () => {
     expect(normalizeStaticMarkup(react)).toBe(normalizeStaticMarkup(renderHtml(document, htmlOptions)))
     expect(normalizeStaticMarkup(octane)).toBe(normalizeStaticMarkup(react))
   })
+})
+
+describe('space hard breaks (#42)', () => {
+  it.each(['\n','\r\n','\r'])('recognizes two or more trailing spaces with %j', newline => {
+    expect(renderAll(`a  ${newline}b`)).toBe('<p>a<br>b</p>')
+    expect(renderAll(`a   ${newline}b`)).toBe('<p>a<br>b</p>')
+  })
+  it('uses source whitespace for hard breaks after rejected links', () => {
+    expect(parseInline('[a  ](javascript:x)\nb')).toEqual([{ type: 'text', value: 'a  \nb' }])
+  })
+  it('recognizes a CRLF hard break in direct inline parsing', () => {
+    expect(parseInline('a  \r\nb')).toEqual([
+      { type: 'text', value: 'a' },
+      { type: 'break' },
+      { type: 'text', value: 'b' },
+    ])
+  })
+  it('keeps words separated in image descriptions', () => {
+    expect(parseInline('![red  \nblue](/img)')).toEqual([
+      { type: 'image', src: '/img', alt: 'red\nblue' },
+    ])
+  })
+  it('keeps heading IDs when a custom parser emits a break', () => {
+    const extensions = [{ name: 'bar', inlineParser: { markers: '|', parse: () => ({ length: 1, node: { type: 'break' as const } }) } }]
+    expect(parseMarkdown('# red|blue', { extensions }).children[0]).toMatchObject({ type: 'heading', id: 'redblue' })
+  })
+  it('keeps backslash breaks as newlines in image descriptions', () => {
+    expect(parseInline('![red\\\nblue](/img)')).toEqual([
+      { type: 'image', src: '/img', alt: 'red\nblue' },
+    ])
+  })
+  it('keeps words separated in links inside image descriptions', () => {
+    expect(parseInline('![[red  \nblue](/link)](/img)')).toEqual([
+      { type: 'image', src: '/img', alt: 'red\nblue' },
+    ])
+  })
+  it('preserves hard breaks in the fallback for a rejected image', () => {
+    const options = { urlTransform: () => null }
+    const children = [
+      { type: 'text', value: 'red' },
+      { type: 'break' },
+      { type: 'text', value: 'blue' },
+    ]
+    expect(parseInline('![red  \nblue](/img)', options)).toEqual(children)
+    expect(parseInline('![[red  \nblue](/link)](/img)', options)).toEqual([
+      { type: 'link', href: '/link', children },
+    ])
+    expect(renderAll('![red  \nblue](/img)', options)).toBe('<p>red<br>blue</p>')
+    expect(renderAll('![[red  \nblue](/link)](/img)', {
+      urlTransform: (url, kind) => kind === 'image' ? null : url,
+    })).toBe('<p><a href="/link">red<br>blue</a></p>')
+  })
+  it('recognizes hard breaks after the inline scan budget runs out', () => {
+    const prefix = '['.repeat(200) + 'a'
+    expect(parseInline(prefix + '  \nb')).toEqual([
+      { type: 'text', value: prefix },
+      { type: 'break' },
+      { type: 'text', value: 'b' },
+    ])
+  })
+  it('preserves soft breaks and terminal whitespace behavior', () => {
+    expect(renderAll('a \nb')).toBe('<p>a\nb</p>')
+    expect(renderAll('a\nb')).toBe('<p>a\nb</p>')
+    expect(renderAll('a  ')).toBe('<p>a</p>')
+    expect(renderAll('`a  \nb`')).toBe('<p><code>a   b</code></p>')
+  })
+})
+
+describe('space hard breaks in containers (#42)', () => {
+  it.each([
+    ['> a  \n> b', '<blockquote>\n<p>a<br>b</p>\n</blockquote>'],
+    ['- a  \n  b', '<ul>\n<li>a<br>b</li>\n</ul>'],
+    ['*a  \nb*', '<p><em>a<br>b</em></p>'],
+    ['a \t\nb', '<p>a\nb</p>'],
+    ['a\t  \nb', '<p>a<br>b</p>'],
+  ])('preserves structure in %j', (source, expected) => {
+    expect(renderAll(source)).toBe(expected)
+  })
+})
+
+it('preserves custom inline parser ownership of newline markers', () => {
+  expect(renderAll('a\nb', { extensions: [{ name: 'newline', inlineParser: {
+    markers: '\n', parse: () => ({ length: 1, node: { type: 'text', value: '|' } }),
+  } }] })).toBe('<p>a|b</p>')
 })
