@@ -1,5 +1,11 @@
 # @tanstack/markdown
 
+## 1.2.5
+
+### Patch Changes
+
+- a5fca69: Recognize two or more trailing spaces as a hard line break and preserve whitespace inside multiline code spans. Fixes #42.
+
 ## 1.2.4
 
 ### Patch Changes
