@@ -54,7 +54,9 @@ function parseInlineRaw(
   let text = ''
   let done = ''
   // Keep speculative link and tag scans from consuming the parser budget.
-  const codeSpans: CodeSpanLookahead | undefined = value.includes('`') ? { scans: budget.scans, options } : undefined
+  // An extension may consume the start of a code span. Keep the original
+  // delimiter search when its callbacks could affect the result.
+  const codeSpans: CodeSpanLookahead | undefined = !parsers.length && value.includes('`') ? { scans: budget.scans, options } : undefined
 
   const pushText = () => {
     if (done || text) {
@@ -69,7 +71,7 @@ function parseInlineRaw(
 
     if (char === '`') {
       const tickCount = countRun(value, index, '`')
-      const close = findClosingRun(value, index + tickCount, '`', tickCount, budget)
+      const close = findClosingRun(value, index + tickCount, tickCount, budget)
       if (close !== -1) {
         pushText()
         nodes.push({
@@ -265,7 +267,7 @@ function parseFootnoteReference(value: string, open: number, options: ParseOptio
   }
 }
 
-function parseLinkish(value: string, open: number, options: ParseOptions, budget: ScanBudget, tick = -1): ParsedLink | undefined {
+function parseLinkish(value: string, open: number, options: ParseOptions, budget: ScanBudget): ParsedLink | undefined {
   const closeBracket = findBalanced(value, open, '[', ']', budget)
   if (closeBracket === -1) return undefined
 
@@ -275,18 +277,17 @@ function parseLinkish(value: string, open: number, options: ParseOptions, budget
 
   if (value[end] === '(') {
     const closeParen = findBalanced(value, end, '(', ')', budget)
-    if (closeParen === -1 || tick > closeParen) return undefined
+    if (closeParen === -1) return undefined
 
     definition = parseDestination(value.slice(end + 1, closeParen).trim())
     end = closeParen + 1
   } else if (value[end] === '[') {
     const closeReference = findBalanced(value, end, '[', ']', budget)
-    if (closeReference === -1 || tick > closeReference) return undefined
+    if (closeReference === -1) return undefined
 
     definition = options.references?.[normalizeReferenceLabel(value.slice(end + 1, closeReference) || label)]
     end = closeReference + 1
   } else {
-    if (tick > closeBracket) return undefined
     definition = options.references?.[normalizeReferenceLabel(label)]
   }
 
@@ -301,9 +302,9 @@ function parseLinkish(value: string, open: number, options: ParseOptions, budget
   return undefined
 }
 
-function findInlineHtmlEnd(value: string, start: number, budget: ScanBudget, tick = -1): number {
+function findInlineHtmlEnd(value: string, start: number, budget: ScanBudget): number {
   const end = findCharacter(value, start + 1, '>', budget)
-  return end !== -1 && tick <= end && isInlineHtml(value.slice(start, end + 1)) ? end : -1
+  return end !== -1 && isInlineHtml(value.slice(start, end + 1)) ? end : -1
 }
 
 function isInlineHtml(value: string): boolean {
@@ -338,13 +339,14 @@ function countRun(value: string, index: number, char: string, budget?: ScanBudge
   return count
 }
 
-function findClosingRun(value: string, start: number, char: string, count: number, budget: ScanBudget): number {
+function findClosingRun(value: string, start: number, count: number, budget: ScanBudget, probe = budget): number {
   let index = start
-  while ((index = findCharacter(value, index, char, budget)) !== -1) {
-    const size = countRun(value, index, char, budget)
-    if (budget.scans < 0) return -1
+  while ((index = findCharacter(value, index, '`', probe)) !== -1) {
+    const size = countRun(value, index, '`', probe)
+    if (probe.scans < 0) return -1
     if (size === count) return index
     index += size
+    probe = budget
   }
   return -1
 }
@@ -352,6 +354,8 @@ function findClosingRun(value: string, start: number, char: string, count: numbe
 interface CodeSpanLookahead extends ScanBudget {
   options: ParseOptions
 }
+
+type InlineRange = [start: number, end: number, outer: InlineRange | undefined]
 
 function findDelimiter(
   value: string,
@@ -364,6 +368,9 @@ function findDelimiter(
   if (char === '~') {
     if (length === 1 && /[\s\d]/.test(value[start]!)) return -1
   } else if (char === '*' && /\s/.test(value[start]!)) return -1
+  // Scan the label for an emphasis closer, including when a nested link would
+  // reject the outer link. A backtick in the suffix is not a code-span opener.
+  let range: InlineRange | undefined
   for (let index = start; index < value.length; index++) {
     if (--budget.scans < 0) return -1
     const marker = value[index]
@@ -372,34 +379,35 @@ function findDelimiter(
       continue
     }
     if (codeSpans) {
+      while (range && index > range[1]) range = range[2]
+      const limit = range?.[0] ?? value.length
       if (marker === '`') {
         const count = countRun(value, index, '`', budget)
-        // Recognize adjacent runs even after speculative searches reach their limit.
-        const probe = codeSpans.scans > 0 ? codeSpans : budget
-        const next = findCharacter(value, index + count, '`', probe)
-        if (next !== -1) {
-          const size = countRun(value, next, '`', probe)
-          const end = size === count && probe.scans >= 0
-            ? next
-            : findClosingRun(value, next + size, '`', count, codeSpans)
-          if (end !== -1) index = end
+        if (index < limit) {
+          const close = findClosingRun(value, index + count, count, codeSpans, codeSpans.scans > 0 ? codeSpans : budget)
+          if (close !== -1 && close < limit) index = close
         }
         index += count - 1
         continue
       }
-      if (marker === '[' || (marker === '<' && codeSpans.options.allowHtml)) {
-        const tick = findCharacter(value, index + 1, '`', codeSpans)
-        if (tick !== -1) {
-          const end = marker === '['
-            // Fresh footnote state keeps this lookahead free of numbering side effects.
-            ? (((value[index + 1] === '^' && parseFootnoteReference(value, index, { ...codeSpans.options, footnoteOrder: [], footnoteCounts: {} }, codeSpans))
-              || parseLinkish(value, index, codeSpans.options, codeSpans, tick))?.end ?? 0) - 1
-            : findInlineHtmlEnd(value, index, codeSpans, tick)
-          if (end !== -1) {
-            index = end
-            continue
+      if (index < limit) {
+        const options = codeSpans.options
+        let start = index
+        let end = -1
+        if (marker === '<' && options.allowHtml) {
+          end = findInlineHtmlEnd(value, index, codeSpans)
+        } else if (marker === '[' || (marker === '!' && value[index + 1] === '[')) {
+          if (marker === '!') start = ++index
+          // Use separate numbering during a speculative footnote lookup.
+          const link = (marker === '[' && options.footnoteOrder && value[index + 1] === '^'
+            && parseFootnoteReference(value, index, { ...options, footnoteOrder: [], footnoteCounts: {} }, codeSpans))
+            || parseLinkish(value, index, options, codeSpans)
+          if (link) {
+            if ('label' in link) start += link.label.length + 2
+            end = link.end - 1
           }
         }
+        if (end !== -1 && end < limit) range = [start, end, range]
       }
     }
     if (marker !== char) continue

@@ -279,6 +279,8 @@ describe('emphasis closers inside code spans (#41)', () => {
     ['*a [x](/u "title`") y* z`*', '<p><em>a <a href="/u" title="title&#96;">x</a> y</em> z`*</p>'],
     ['*a `b* c', '<p><em>a `b</em> c</p>'],
     ['*a \\`*` b', '<p><em>a `</em>` b</p>'],
+    ['*a [b* [c](d)](`e`)', '<p><em>a [b</em> <a href="d">c</a>](<code>e</code>)</p>'],
+    ['**a [b** [c](d) `e`](f)', '<p><strong>a [b</strong> <a href="d">c</a> <code>e</code>](f)</p>'],
   ])('renders %j', (source, expected) => {
     expect(renderAll(source)).toBe(expected)
   })
@@ -289,10 +291,51 @@ it('keeps a backtick in an HTML attribute out of the code span search', () => {
   expect(renderHtml(source, { allowHtml: true })).toBe('<p><em>a <span title="`"> y</em> z`*</p>')
 })
 
+it('keeps a backtick in a tag inside a link label out of the code span search', () => {
+  const source = '*a [b <span title="`"> y* z` T](u)'
+  expect(renderHtml(source, { allowHtml: true })).toBe('<p><em>a [b <span title="`"> y</em> z` T](u)</p>')
+})
+
+it('still finds the closer after a nested link destination containing a backtick', () => {
+  expect(renderAll('*a [b [c](/p`x) y* z` T](u)')).toBe('<p><em>a [b <a href="/p&#96;x">c</a> y</em> z` T](u)</p>')
+})
+
+it('still finds the closer after a footnote inside a link label', () => {
+  const html = renderHtml('*a [b [^n`] y* z` T](u)\n\n[^n`]: Note')
+  expect(html).toContain('<em>a [b <sup>')
+  expect(html).toContain('</sup> y</em> z` T](u)')
+})
+
+it('does not skip a tag without a backtick when looking for an emphasis closer', () => {
+  const source = '*a <b x="*"> `z`'
+  expect(renderHtml(source, { allowHtml: true })).toBe('<p><em>a &lt;b x=&quot;</em>&quot;&gt; <code>z</code></p>')
+})
+
 it('keeps a backtick in a defined footnote label out of the code span search', () => {
   const html = renderHtml('*a [^x`y] b* `z`\n\n[^x`y]: note')
   expect(html).toContain('<em>a <sup')
   expect(html).toContain('</sup> b</em> <code>z</code>')
+})
+
+it('retains the image destination when its alt text looks like a footnote', () => {
+  const source = '*a ![^x](/url`x) y* z`*\n\n[^x]: note'
+  expect(renderAll(source)).toBe('<p><em>a <img src="/url&#96;x" alt="^x"> y</em> z`*</p>')
+})
+
+it('does not probe a footnote when numbering is disabled', () => {
+  expect(parseInline('*a [^x`y] b* `z`', { footnotes: { 'x`y': { label: 'x`y', content: 'note' } } })).toEqual([
+    { type: 'text', value: '*a [^x' },
+    { type: 'inlineCode', value: 'y] b* ' },
+    { type: 'text', value: 'z`' },
+  ])
+})
+
+it('leaves the closer search unchanged when custom inline parsers may consume backticks', () => {
+  const math = { name: 'math', inlineParser: { markers: '$', parse: ({ source, index }: { source: string, index: number }) => {
+    const end = source.indexOf('$', index + 1)
+    return end < 0 ? undefined : { length: end + 1 - index, node: { type: 'inlineCode' as const, value: source.slice(index + 1, end) } }
+  } } }
+  expect(renderHtml('*a $x`y$ b* and `z`', { extensions: [math] })).toBe('<p><em>a <code>x`y</code> b</em> and <code>z</code></p>')
 })
 
 it('keeps parsing later emphasis after unmatched backtick runs', () => {
