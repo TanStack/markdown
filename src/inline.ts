@@ -239,7 +239,7 @@ interface ParsedLink {
   end: number
 }
 
-function parseFootnoteReference(value: string, open: number, options: ParseOptions, budget: InlineParseBudget): ParsedFootnoteReference | undefined {
+function parseFootnoteReference(value: string, open: number, options: ParseOptions, budget: ScanBudget): ParsedFootnoteReference | undefined {
   const close = findCharacter(value, open + 2, ']', budget)
   if (close === -1) return undefined
 
@@ -391,7 +391,9 @@ function findDelimiter(
         const tick = findCharacter(value, index + 1, '`', codeSpans)
         if (tick !== -1) {
           const end = marker === '['
-            ? (parseLinkish(value, index, codeSpans.options, codeSpans, tick)?.end ?? 0) - 1
+            // Fresh footnote state keeps this lookahead free of numbering side effects.
+            ? (((value[index + 1] === '^' && parseFootnoteReference(value, index, { ...codeSpans.options, footnoteOrder: [], footnoteCounts: {} }, codeSpans))
+              || parseLinkish(value, index, codeSpans.options, codeSpans, tick))?.end ?? 0) - 1
             : findInlineHtmlEnd(value, index, codeSpans, tick)
           if (end !== -1) {
             index = end

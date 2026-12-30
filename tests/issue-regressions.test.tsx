@@ -289,6 +289,12 @@ it('keeps a backtick in an HTML attribute out of the code span search', () => {
   expect(renderHtml(source, { allowHtml: true })).toBe('<p><em>a <span title="`"> y</em> z`*</p>')
 })
 
+it('keeps a backtick in a defined footnote label out of the code span search', () => {
+  const html = renderHtml('*a [^x`y] b* `z`\n\n[^x`y]: note')
+  expect(html).toContain('<em>a <sup')
+  expect(html).toContain('</sup> b</em> <code>z</code>')
+})
+
 it('keeps parsing later emphasis after unmatched backtick runs', () => {
   const runs = Array.from({ length: 20 }, (_, index) => '`'.repeat(index + 1) + 'x').join(' ')
   expect(renderAll(`*a ${runs} z* **done**`)).toBe(`<p><em>a ${runs} z</em> <strong>done</strong></p>`)
