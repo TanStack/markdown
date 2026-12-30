@@ -181,6 +181,31 @@ describe('GitHub issue triage', () => {
     expect(normalizeStaticMarkup(react)).toBe(normalizeStaticMarkup(renderHtml(document, htmlOptions)))
     expect(normalizeStaticMarkup(octane)).toBe(normalizeStaticMarkup(react))
   })
+
+  it.each([
+    ['-\t a\n\n\tb', '<ul><li>a</li></ul><p>b</p>'],
+    ['- a\n    - b\n\n  \tc', '<ul><li><p>a</p><ul><li>b</li></ul><p>c</p></li></ul>'],
+    ['  ```\n\tx\n  ```', '<pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">\tx</code></pre>'],
+    ['- a\n\t- b', '<ul><li>a<ul><li>b</li></ul></li></ul>'],
+    ['- a\n\t- b\n\t\t- c', '<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li></ul>'],
+    [' - a\n\t- b', '<ul><li>a<ul><li>b</li></ul></li></ul>'],
+    ['- a\n\n\tb', '<ul><li><p>a</p><p>b</p></li></ul>'],
+    ['1. a\n\n\tb\n2. c', '<ol><li><p>a</p><p>b</p></li><li><p>c</p></li></ol>'],
+    ['- a\n\n\t```\n\tcode\n\t```', '<ul><li><p>a</p><pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">code</code></pre></li></ul>'],
+    ['- a\n\n  ```go\n  \tfmt.Println()\n  ```', '<ul><li><p>a</p><pre class="tm-code" data-lang="go"><code class="language-go">\tfmt.Println()</code></pre></li></ul>'],
+    ['- a\n\n\t```\n\t\tcode\n\t```', '<ul><li><p>a</p><pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">\tcode</code></pre></li></ul>'],
+    ['> -\ta\n>\n>   b', '<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote>'],
+    ['> - a\n>\n> \tb\n>\n > \tc', '<blockquote><ul><li><p>a</p><p>b</p></li></ul><p>c</p></blockquote>'],
+    ['> -  a\n>\n> \tb', '<blockquote><ul><li>a</li></ul><p>b</p></blockquote>'],
+    ['> -  a\n>\n>  \tb', '<blockquote><ul><li>a</li></ul><p>b</p></blockquote>'],
+    ['> -  a\n>\n>   \tb', '<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote>'],
+    ['> -  a\n>\n>\t\tb', '<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote>'],
+    ['> ```\n> \tcode\n> ```', '<blockquote><pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">\tcode</code></pre></blockquote>'],
+    ['-\t\n  - b', '<ul><li><ul><li>b</li></ul></li></ul>'],
+    ['> ```\n> \tx\n > \ty\n> ```', '<blockquote><pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">\tx\ty</code></pre></blockquote>'],
+  ])('treats tabs in list indentation as tab stops of 4 columns (#58): %j', (source, expected) => {
+    expect(renderAll(source).replace(/\n/g, '')).toBe(expected)
+  })
 })
 
 describe('space hard breaks (#42)', () => {

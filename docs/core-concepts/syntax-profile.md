@@ -14,7 +14,7 @@ TanStack Markdown implements a documented subset aimed at repository-authored bl
 | Paragraphs | Yes | Soft line breaks remain text line breaks |
 | Fenced code blocks | Yes | Backtick and tilde fences, language and docs metadata |
 | Blockquotes | Yes | Nested parsing with a bounded depth |
-| Unordered lists | Yes | Tight, loose, nested, and task items |
+| Unordered lists | Yes | Tight, loose, nested, and task items; tabs in item indentation count as tab stops of 4 columns |
 | Ordered lists | Yes | `.` and `)` markers, custom starts including zero, tight and loose items |
 | Tables | Yes | Header delimiter, alignment, and escaped pipes in cells |
 | Thematic breaks | Yes | Hyphen, asterisk, and underscore forms |
