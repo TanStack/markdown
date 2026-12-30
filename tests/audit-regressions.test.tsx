@@ -162,6 +162,10 @@ describe('audit regressions', () => {
     expect(output.trim()).toBe('ok')
   })
 
+  it('keeps package-manager lines separate across a trailing-space hard break', () => {
+    const document = parseMarkdown('<!-- ::start:tabs variant="package-manager" -->\n\nreact: foo  \nsolid: bar\n\n<!-- ::end:tabs -->', { extensions: docsMarkdownExtensions() })
+    expect(JSON.stringify(document)).toContain('{\\"packagesByFramework\\":{\\"react\\":[[\\"foo\\"]],\\"solid\\":[[\\"bar\\"]]},\\"mode\\":\\"install\\"}')
+  })
   it('handles prototype names in package-manager tabs without throwing', () => {
     const document = parseMarkdown('<!-- ::start:tabs variant="package-manager" -->\n\n`__proto__`: example\nconstructor: another\n\n<!-- ::end:tabs -->', { extensions: docsMarkdownExtensions() })
     expect(document.children[0]).toMatchObject({ properties: {

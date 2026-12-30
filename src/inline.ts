@@ -31,7 +31,8 @@ interface InlineParseBudget {
 
 const maxInlineDepth = 32
 const scansPerCharacter = 16
-const inlineMarker = /[\\`!\[_*~<]/g
+const inlineMarker = /[\n\\`!\[_*~<]/g
+const literalMarker = /[\n\\]/g
 
 function parseInlineRaw(
   value: string,
@@ -48,11 +49,12 @@ function parseInlineRaw(
   const nodes: InlineNode[] = []
   let index = 0
   let text = ''
+  let done = ''
 
   const pushText = () => {
-    if (text) {
-      nodes.push({ type: 'text', value: text })
-      text = ''
+    if (done || text) {
+      nodes.push({ type: 'text', value: done + text })
+      text = done = ''
     }
   }
 
@@ -95,6 +97,20 @@ function parseInlineRaw(
       continue scan
     }
 
+    if (char === '\n') {
+      // Classify from the source line, not text exposed by a rejected link.
+      const hard = /  \r?$/.test(value.substring(index - 3, index))
+      // Trim only the current line, so a long paragraph is never flattened per line.
+      done += /\s/.test(value[index - 1]!) ? text.trimEnd() : text
+      text = ''
+      if (hard) {
+        pushText()
+        nodes.push({ type: 'break' })
+      } else done += '\n'
+      index++
+      continue
+    }
+
     if (char === '[' || (char === '!' && next === '[')) {
       const image = char === '!'
       const footnote = next === '^' && parseFootnoteReference(value, index, options, budget)
@@ -116,7 +132,7 @@ function parseInlineRaw(
         if (href !== null && (image || (!nested && (href || !parsed.href)))) {
           pushText()
           nodes.push({
-            ...(image ? { type: 'image' as const, src: href, alt: plainText(children) } : { type: 'link' as const, href, children }),
+            ...(image ? { type: 'image' as const, src: href, alt: plainText(children, '\n') } : { type: 'link' as const, href, children }),
             ...(parsed.title ? { title: parsed.title } : {}),
           })
         } else {
@@ -194,10 +210,11 @@ function parseInlineRaw(
     }
 
     // Reset after recursive parsing; exhausted budgets still allow escapes.
-    marker.lastIndex = index + 1
-    const end = budget.scans > 0 ? marker.exec(value)?.index ?? value.length : value.indexOf('\\', index + 1)
-    text += value.slice(index, end < 0 ? value.length : end)
-    index = end < 0 ? value.length : end
+    const search = budget.scans > 0 ? marker : literalMarker
+    search.lastIndex = index + 1
+    const end = search.exec(value)?.index ?? value.length
+    text += value.slice(index, end)
+    index = end
   }
 
   pushText()

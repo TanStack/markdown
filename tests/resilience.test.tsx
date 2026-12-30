@@ -32,6 +32,15 @@ describe('parser resilience', () => {
     expect(performance.now() - start).toBeLessThan(500)
   })
 
+  it.each(['', ' '])('keeps long soft-line paragraphs bounded with suffix %j', suffix => {
+    const source = ('plain words' + suffix + '\n').repeat(40_000) + 'end'
+    const start = performance.now()
+    const document = parseMarkdown(source)
+    expect(performance.now() - start).toBeLessThan(500)
+    expect(document.children).toHaveLength(1)
+    expect(document.children[0]).toMatchObject({ type: 'paragraph', children: [{ type: 'text', value: 'plain words\n'.repeat(40_000) + 'end' }] })
+  })
+
   it('is deterministic and renderer-equivalent across a fixed malformed-input corpus', () => {
     const random = seededRandom(0x5eed)
     const alphabet = 'abc XYZ012[]()_*~`<>!#|\\\n:-.'
