@@ -266,3 +266,21 @@ it('preserves custom inline parser ownership of newline markers', () => {
     markers: '\n', parse: () => ({ length: 1, node: { type: 'text', value: '|' } }),
   } }] })).toBe('<p>a|b</p>')
 })
+
+describe('definitions inside a fence opened on a list marker line (#60)', () => {
+  const code = (value: string) => `<pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">${value}</code></pre>`
+  it.each([
+    ['- ```\n  [a]: b\n  c\n  ```', `<ul>\n<li>${code('[a]: b\nc')}</li>\n</ul>`],
+    ['- - ```\n    [^1]: n\n    ```\n\nhi[^1]', `<ul>\n<li><ul>\n<li>${code('[^1]: n')}</li>\n</ul></li>\n</ul>\n<p>hi[^1]</p>`],
+    ['1. ```\n   [^1]: n\n   ```\n\nhi[^1]', `<ol>\n<li>${code('[^1]: n')}</li>\n</ol>\n<p>hi[^1]</p>`],
+    ['- ```\n  x\n  ```\n\nsee [r]\n\n[r]: /u', `<ul>\n<li>${code('x')}</li>\n</ul>\n<p>see <a href="/u">r</a></p>`],
+    ['10. ```\n    x\n    ```\n\n[r]\n\n[r]: /u', `<ol start="10">\n<li>${code('x')}</li>\n</ol>\n<p><a href="/u">r</a></p>`],
+    ['- ```\n  x\n\nsee [r]\n\n[r]: /u', `<ul>\n<li>${code('x')}</li>\n</ul>\n<p>see <a href="/u">r</a></p>`],
+    // `2.` cannot start a list inside a paragraph, so no fence opens and the definitions stay.
+    ['text\n2. ```\n   [a]: /u\n\n[a]', '<p>text\n2. ```</p>\n<p><a href="/u">a</a></p>'],
+    ['text\n2. ```\n   x\n\n   [a]: /u\n\n[a]', '<p>text\n2. ```\nx</p>\n<p><a href="/u">a</a></p>'],
+    ['1. a\n2. ```\n   [a]: /u\n   ```\n\n[a]', `<ol>\n<li>a</li>\n<li>${code('[a]: /u')}</li>\n</ol>\n<p>[a]</p>`],
+  ])('keeps %j', (source, expected) => {
+    expect(renderAll(source)).toBe(expected)
+  })
+})

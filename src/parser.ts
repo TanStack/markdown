@@ -22,6 +22,8 @@ interface BlockParseBudget {
 
 const maxBlockDepth = 64
 const fenceStart = /^( {0,3})(`{3,}|~{3,})(.*)$/
+// Also sees a fence that opens after list markers, so definitions skip its code.
+const definitionFence = /^ {0,3}(?:(?:[-+*]|\d{1,9}[.)]) {1,4})*(`{3,}|~{3,})(.*)$/
 
 export function parseMarkdown(markdown: string, options: ParseOptions = {}): MarkdownDocument {
   let lines = normalizeInput(markdown).split('\n')
@@ -375,14 +377,22 @@ function extractDefinitions(lines: string[]) {
   const footnoteIds = createSlugger(footnoteId)
   const remaining: string[] = []
   let activeFence = ''
+  let fenceWidth = 0
   let index = 0
 
   while (index < lines.length) {
     const line = lines[index]!
-    const fence = (!activeFence || line.includes(activeFence)) && fenceStart.exec(line)
+    // A fence opened in a list item ends with its item.
+    if (fenceWidth && line.slice(0, fenceWidth).trim()) activeFence = '', fenceWidth = 0
+    const body = fenceWidth ? line.slice(fenceWidth) : line
+    const fence = (!activeFence || body.includes(activeFence)) && definitionFence.exec(body)
     if (fence) {
-      if (!activeFence) activeFence = fence[2]!
-      else if (fence[2]!.startsWith(activeFence) && isBlank(fence[3]!)) activeFence = ''
+      const prefix = body.slice(0, body.length - fence[1]!.length - fence[2]!.length)
+      const marker = /\S/.test(prefix)
+      if (!activeFence) {
+        if (!marker || opensListItem(lines, index)) (activeFence = fence[1]!), marker && (fenceWidth = prefix.length)
+      }
+      else if (!marker && fence[1]!.startsWith(activeFence) && isBlank(fence[2]!)) activeFence = '', fenceWidth = 0
     } else if (!activeFence) {
       const footnote = line.match(/^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/)
       if (footnote) {
@@ -418,6 +428,18 @@ function extractDefinitions(lines: string[]) {
   }
 
   return { lines: remaining, references, footnotes }
+}
+
+// Mirrors the block rule that only a bullet or `1.` item can interrupt a paragraph, so
+// definitions keep working after a `2. ```` line that is really paragraph text.
+function opensListItem(lines: string[], index: number) {
+  const item = listMarker(lines[index]!)!
+  if (!item.ordered || item.number === 1) return true
+  for (let line = index - 1; line >= 0 && !isBlank(lines[line]!); line--) {
+    const sibling = listMarker(lines[line]!)
+    if (sibling?.ordered && sibling.indent === item.indent) return true
+  }
+  return !index || isBlank(lines[index - 1]!)
 }
 
 function createFootnotesBlock(
