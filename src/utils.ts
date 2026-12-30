@@ -27,10 +27,15 @@ export function isBlank(value: string): boolean {
   return /^\s*$/.test(value)
 }
 
-export function stripIndent(value: string, size: number): string {
+export function stripIndent(value: string, size: number, offset?: number): string {
   let index = 0
-  let column = 0
-  while (column < size && (value[index] === ' ' || value[index] === '\t')) column += value[index++] === ' ' ? 1 : 4 - (column % 4)
+  while (index < size && value[index] === ' ') index++
+  if (index === size || value[index] !== '\t' || offset === undefined) return value.slice(index)
+
+  let column = index
+  while (column < size && (value[index] === ' ' || value[index] === '\t')) {
+    column += value[index++] === ' ' ? 1 : 4 - ((column + offset) % 4)
+  }
   return ' '.repeat(Math.max(column - size, 0)) + value.slice(index)
 }
 

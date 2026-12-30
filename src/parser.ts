@@ -68,6 +68,7 @@ function createBlockParser(
   options: ParseOptions,
   slugger: Slugger,
   budget: BlockParseBudget = { depth: 0 },
+  columnOffset = 0,
 ) {
   let cursor = 0
   let looseBlocks = false
@@ -116,8 +117,8 @@ function createBlockParser(
     return nodes
   }
 
-  function createNestedParser(lines: string[]) {
-    return createBlockParser(lines, options, slugger, budget)
+  function createNestedParser(lines: string[], offset = 0) {
+    return createBlockParser(lines, options, slugger, budget, offset)
   }
 
   function parseExtensionBlock(): BlockNode | undefined {
@@ -210,8 +211,12 @@ function createBlockParser(
     }
   }
 
+  function leadingIndent(line: string): number {
+    return indentWidth(/^[ \t]*/.exec(line)![0], columnOffset)
+  }
+
   function parseList(): ListNode | undefined {
-    const first = listMarker(current())
+    const first = listMarker(current(), columnOffset)
     if (!first) return undefined
 
     const items: ListItemNode[] = []
@@ -220,7 +225,7 @@ function createBlockParser(
     let loose = false
 
     while (cursor < inputLines.length) {
-      const marker = listMarker(current())
+      const marker = listMarker(current(), columnOffset)
       if (!marker || marker.marker !== first.marker || marker.indent !== baseIndent) break
 
       let firstLine = marker.content
@@ -233,7 +238,7 @@ function createBlockParser(
 
       while (cursor < inputLines.length) {
         const line = current()
-        const nextMarker = listMarker(line)
+        const nextMarker = listMarker(line, columnOffset)
         if (nextMarker && nextMarker.indent === baseIndent) break
         if (isBlank(line)) {
           let nextIndex = cursor
@@ -241,7 +246,7 @@ function createBlockParser(
           const following = inputLines[nextIndex]
           if (following === undefined) break
 
-          const followingMarker = listMarker(following)
+          const followingMarker = listMarker(following, columnOffset)
           if (followingMarker?.indent === baseIndent) {
             if (followingMarker.marker !== first.marker) break
             loose = true
@@ -249,11 +254,11 @@ function createBlockParser(
             break
           }
 
-          if (leadingSpaces(following) < marker.contentIndent) break
+          if (leadingIndent(following) < marker.contentIndent) break
 
-          while (cursor < nextIndex) itemLines.push(stripIndent(inputLines[cursor++]!, marker.contentIndent))
-        } else if (leadingSpaces(line) >= marker.contentIndent) {
-          itemLines.push(stripIndent(line, marker.contentIndent))
+          while (cursor < nextIndex) itemLines.push(stripIndent(inputLines[cursor++]!, marker.contentIndent, columnOffset))
+        } else if (leadingIndent(line) >= marker.contentIndent) {
+          itemLines.push(stripIndent(line, marker.contentIndent, columnOffset))
           cursor++
         } else {
           if (isBlockStart(line, next())) break
@@ -262,7 +267,8 @@ function createBlockParser(
         }
       }
 
-      const parser = createNestedParser(itemLines)
+      // Removing a list prefix does not move the source tab stops.
+      const parser = createNestedParser(itemLines, columnOffset + marker.contentIndent)
       items.push({ type: 'listItem', children: parser.parse(), ...(checked !== undefined && { checked }) })
       loose ||= parser.loose
     }
@@ -458,7 +464,7 @@ function parseLineRanges(value: string): number[] {
   return [...lines].sort((a, b) => a - b)
 }
 
-function listMarker(line: string):
+function listMarker(line: string, columnOffset = 0):
   | {
       ordered: boolean
       number?: number
@@ -473,21 +479,23 @@ function listMarker(line: string):
 
   const marker = match[2]!
   const ordered = marker.length > 1
-  const indent = leadingSpaces(match[1]!)
+  const indent = indentWidth(match[1]!, columnOffset)
+  const markerEnd = indent + marker.length
   return {
     ordered,
     ...(ordered && { number: Number.parseInt(marker, 10) }),
     indent,
     marker: ordered ? marker.at(-1)! : marker,
-    contentIndent: indent + marker.length + (match[3]?.length ?? 1),
+    contentIndent: markerEnd + (match[3] ? indentWidth(match[3], columnOffset + markerEnd) : 1),
     content: match[4] ?? '',
   }
 }
 
-function leadingSpaces(line: string): number {
-  let column = 0
-  for (const char of /^[ \t]*/.exec(line)![0]) column += char === ' ' ? 1 : 4 - (column % 4)
-  return column
+function indentWidth(whitespace: string, offset: number): number {
+  if (!whitespace.includes('\t')) return whitespace.length
+  let column = offset
+  for (const char of whitespace) column += char === '\t' ? 4 - (column % 4) : 1
+  return column - offset
 }
 
 function isBlockStart(line: string, next?: string): boolean {

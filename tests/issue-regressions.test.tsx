@@ -182,6 +182,9 @@ describe('GitHub issue triage', () => {
   })
 
   it.each([
+    ['-\t a\n\n\tb', '<ul><li>a</li></ul><p>b</p>'],
+    ['- a\n    - b\n\n  \tc', '<ul><li><p>a</p><ul><li>b</li></ul><p>c</p></li></ul>'],
+    ['  ```\n\tx\n  ```', '<pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">\tx</code></pre>'],
     ['- a\n\t- b', '<ul><li>a<ul><li>b</li></ul></li></ul>'],
     ['- a\n\t- b\n\t\t- c', '<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li></ul>'],
     [' - a\n\t- b', '<ul><li>a<ul><li>b</li></ul></li></ul>'],
