@@ -194,20 +194,31 @@ function createBlockParser(
     if (!/^ {0,3}>\s?/.test(current())) return undefined
 
     const quoted: string[] = []
+    let offset: number | undefined
     while (cursor < inputLines.length) {
       const line = current()
-      const match = line.match(/^ {0,3}>\s?(.*)$/s)
+      const match = line.match(/^( {0,3}>\s?)(.*)$/s)
       if (!match) {
         if (!isBlank(line)) break
         looseBlocks = true
       }
-      quoted.push(match?.[1] ?? '')
+      let content = match?.[2] ?? ''
+      // Tabs after the quote marker keep their source tab stops.
+      if (/^[ \t]*\t/.test(content)) {
+        const column = (columnOffset + indentWidth(match![1]!, columnOffset)) % 4
+        offset ??= column
+        if (column !== offset) {
+          const indent = /^[ \t]*/.exec(content)![0]
+          content = ' '.repeat(indentWidth(indent, column)) + content.slice(indent.length)
+        }
+      }
+      quoted.push(content)
       cursor++
     }
 
     return {
       type: 'blockquote',
-      children: createNestedParser(quoted).parse(),
+      children: createNestedParser(quoted, offset).parse(),
     }
   }
 
@@ -486,7 +497,7 @@ function listMarker(line: string, columnOffset = 0):
     ...(ordered && { number: Number.parseInt(marker, 10) }),
     indent,
     marker: ordered ? marker.at(-1)! : marker,
-    contentIndent: markerEnd + (match[3] ? indentWidth(match[3], columnOffset + markerEnd) : 1),
+    contentIndent: markerEnd + (match[3] && match[4] ? indentWidth(match[3], columnOffset + markerEnd) : 1),
     content: match[4] ?? '',
   }
 }

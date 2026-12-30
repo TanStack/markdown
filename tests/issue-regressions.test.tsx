@@ -194,6 +194,12 @@ describe('GitHub issue triage', () => {
     ['- a\n\n\t```\n\tcode\n\t```', '<ul><li><p>a</p><pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">code</code></pre></li></ul>'],
     ['- a\n\n  ```go\n  \tfmt.Println()\n  ```', '<ul><li><p>a</p><pre class="tm-code" data-lang="go"><code class="language-go">\tfmt.Println()</code></pre></li></ul>'],
     ['- a\n\n\t```\n\t\tcode\n\t```', '<ul><li><p>a</p><pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">\tcode</code></pre></li></ul>'],
+    ['> -  a\n>\n> \tb', '<blockquote><ul><li>a</li></ul><p>b</p></blockquote>'],
+    ['> -  a\n>\n>  \tb', '<blockquote><ul><li>a</li></ul><p>b</p></blockquote>'],
+    ['> -  a\n>\n>   \tb', '<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote>'],
+    ['> -  a\n>\n>\t\tb', '<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote>'],
+    ['> ```\n> \tcode\n> ```', '<blockquote><pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">\tcode</code></pre></blockquote>'],
+    ['-\t\n  - b', '<ul><li><ul><li>b</li></ul></li></ul>'],
   ])('treats tabs in list indentation as tab stops of 4 columns (#58): %j', (source, expected) => {
     expect(renderAll(source).replace(/\n/g, '')).toBe(expected)
   })
