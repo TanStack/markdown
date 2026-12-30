@@ -347,6 +347,12 @@ function findDelimiter(value: string, start: number, char: string, length: numbe
       index++
       continue
     }
+    if (value[index] === '`') {
+      const count = countRun(value, index, '`', budget)
+      const end = findClosingRun(value, index + count, '`', count, budget)
+      index = (end < 0 ? index : end) + count - 1
+      continue
+    }
     if (value[index] !== char) continue
     const size = countRun(value, index, char, budget)
     if (size < length) continue

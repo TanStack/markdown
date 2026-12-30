@@ -266,3 +266,17 @@ it('preserves custom inline parser ownership of newline markers', () => {
     markers: '\n', parse: () => ({ length: 1, node: { type: 'text', value: '|' } }),
   } }] })).toBe('<p>a|b</p>')
 })
+
+describe('emphasis closers inside code spans (#41)', () => {
+  it.each([
+    ['*a `*` b*', '<p><em>a <code>*</code> b</em></p>'],
+    ['_a `_` b_', '<p><em>a <code>_</code> b</em></p>'],
+    ['**a `**` b**', '<p><strong>a <code>**</code> b</strong></p>'],
+    ['~~a `~~` b~~', '<p><del>a <code>~~</code> b</del></p>'],
+    ['*a ``x`*`` b*', '<p><em>a <code>x`*</code> b</em></p>'],
+    ['*a `b* c', '<p><em>a `b</em> c</p>'],
+    ['*a \\`*` b', '<p><em>a `</em>` b</p>'],
+  ])('renders %j', (source, expected) => {
+    expect(renderAll(source)).toBe(expected)
+  })
+})
