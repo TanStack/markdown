@@ -279,6 +279,7 @@ describe('definitions inside a fence opened on a list marker line (#60)', () => 
     // `2.` cannot start a list inside a paragraph, so no fence opens and the definitions stay.
     ['text\n2. ```\n   [a]: /u\n\n[a]', '<p>text\n2. ```</p>\n<p><a href="/u">a</a></p>'],
     ['text\n2. ```\n   x\n\n   [a]: /u\n\n[a]', '<p>text\n2. ```\nx</p>\n<p><a href="/u">a</a></p>'],
+    ['text\n2. a\n3. ```\n   [a]: /u\n\n[a]', '<p>text\n2. a\n3. ```</p>\n<p><a href="/u">a</a></p>'],
     ['1. a\n2. ```\n   [a]: /u\n   ```\n\n[a]', `<ol>\n<li>a</li>\n<li>${code('[a]: /u')}</li>\n</ol>\n<p>[a]</p>`],
   ])('keeps %j', (source, expected) => {
     expect(renderAll(source)).toBe(expected)

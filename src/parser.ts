@@ -378,6 +378,7 @@ function extractDefinitions(lines: string[]) {
   const remaining: string[] = []
   let activeFence = ''
   let fenceWidth = 0
+  const lastListItem: [number, boolean] = [-1, false]
   let index = 0
 
   while (index < lines.length) {
@@ -390,7 +391,7 @@ function extractDefinitions(lines: string[]) {
       const prefix = body.slice(0, body.length - fence[1]!.length - fence[2]!.length)
       const marker = /\S/.test(prefix)
       if (!activeFence) {
-        if (!marker || opensListItem(lines, index)) (activeFence = fence[1]!), marker && (fenceWidth = prefix.length)
+        if (!marker || opensListItem(lines, index, lastListItem)) (activeFence = fence[1]!), marker && (fenceWidth = prefix.length)
       }
       else if (!marker && fence[1]!.startsWith(activeFence) && isBlank(fence[2]!)) activeFence = '', fenceWidth = 0
     } else if (!activeFence) {
@@ -432,14 +433,20 @@ function extractDefinitions(lines: string[]) {
 
 // Mirrors the block rule that only a bullet or `1.` item can interrupt a paragraph, so
 // definitions keep working after a `2. ```` line that is really paragraph text.
-function opensListItem(lines: string[], index: number) {
+function opensListItem(lines: string[], index: number, last: [number, boolean]): boolean {
+  if (last[0] === index) return last[1]
   const item = listMarker(lines[index]!)!
-  if (!item.ordered || item.number === 1) return true
-  for (let line = index - 1; line >= 0 && !isBlank(lines[line]!); line--) {
+  let opens = !item.ordered || item.number === 1 || !index || isBlank(lines[index - 1]!)
+  // A sibling counts only when it starts a list itself; the cache keeps long marker runs linear.
+  for (let line = index - 1; !opens && line >= 0 && !isBlank(lines[line]!); line--) {
     const sibling = listMarker(lines[line]!)
-    if (sibling?.ordered && sibling.indent === item.indent) return true
+    if (sibling?.ordered && sibling.indent === item.indent) {
+      opens = opensListItem(lines, line, last)
+      break
+    }
   }
-  return !index || isBlank(lines[index - 1]!)
+  last[0] = index
+  return (last[1] = opens)
 }
 
 function createFootnotesBlock(
