@@ -68,7 +68,7 @@ function createBlockParser(
   options: ParseOptions,
   slugger: Slugger,
   budget: BlockParseBudget = { depth: 0 },
-  columnOffset = 0,
+  sourceColumns?: number[],
 ) {
   let cursor = 0
   let looseBlocks = false
@@ -117,8 +117,12 @@ function createBlockParser(
     return nodes
   }
 
-  function createNestedParser(lines: string[], offset = 0) {
-    return createBlockParser(lines, options, slugger, budget, offset)
+  function sourceColumn(index = cursor): number {
+    return sourceColumns?.[index] ?? 0
+  }
+
+  function createNestedParser(lines: string[], columns?: number[]) {
+    return createBlockParser(lines, options, slugger, budget, columns)
   }
 
   function parseExtensionBlock(): BlockNode | undefined {
@@ -194,7 +198,7 @@ function createBlockParser(
     if (!/^ {0,3}>\s?/.test(current())) return undefined
 
     const quoted: string[] = []
-    let offset: number | undefined
+    const columns: number[] = []
     while (cursor < inputLines.length) {
       const line = current()
       const match = line.match(/^( {0,3}>\s?)(.*)$/s)
@@ -202,25 +206,25 @@ function createBlockParser(
         if (!isBlank(line)) break
         looseBlocks = true
       }
-      const content = match?.[2] ?? ''
-      // Tabs after the quote marker keep the tab stops of the first tab-indented line.
-      if (/^[ \t]*\t/.test(content)) offset ??= (columnOffset + indentWidth(match![1]!, columnOffset)) % 4
-      quoted.push(content)
+      const column = sourceColumn()
+      quoted.push(match?.[2] ?? '')
+      // Quote prefixes can have different widths, even within the same block.
+      columns.push(column + indentWidth(match?.[1] ?? '', column))
       cursor++
     }
 
     return {
       type: 'blockquote',
-      children: createNestedParser(quoted, offset).parse(),
+      children: createNestedParser(quoted, columns).parse(),
     }
   }
 
-  function leadingIndent(line: string): number {
-    return indentWidth(/^[ \t]*/.exec(line)![0], columnOffset)
+  function leadingIndent(line: string, column: number): number {
+    return indentWidth(/^[ \t]*/.exec(line)![0], column)
   }
 
   function parseList(): ListNode | undefined {
-    const first = listMarker(current(), columnOffset)
+    const first = listMarker(current(), sourceColumn())
     if (!first) return undefined
 
     const items: ListItemNode[] = []
@@ -229,7 +233,7 @@ function createBlockParser(
     let loose = false
 
     while (cursor < inputLines.length) {
-      const marker = listMarker(current(), columnOffset)
+      const marker = listMarker(current(), sourceColumn())
       if (!marker || marker.marker !== first.marker || marker.indent !== baseIndent) break
 
       let firstLine = marker.content
@@ -238,19 +242,21 @@ function createBlockParser(
       if (task) firstLine = task[2]!
 
       const itemLines = [firstLine]
+      const columns = [sourceColumn() + marker.contentIndent]
       cursor++
 
       while (cursor < inputLines.length) {
         const line = current()
-        const nextMarker = listMarker(line, columnOffset)
+        const column = sourceColumn()
+        const nextMarker = listMarker(line, column)
         if (nextMarker && nextMarker.indent === baseIndent) break
+        let nextIndex = cursor + 1
         if (isBlank(line)) {
-          let nextIndex = cursor
           while (nextIndex < inputLines.length && isBlank(inputLines[nextIndex]!)) nextIndex++
           const following = inputLines[nextIndex]
           if (following === undefined) break
 
-          const followingMarker = listMarker(following, columnOffset)
+          const followingMarker = listMarker(following, sourceColumn(nextIndex))
           if (followingMarker?.indent === baseIndent) {
             if (followingMarker.marker !== first.marker) break
             loose = true
@@ -258,21 +264,26 @@ function createBlockParser(
             break
           }
 
-          if (leadingIndent(following) < marker.contentIndent) break
-
-          while (cursor < nextIndex) itemLines.push(stripIndent(inputLines[cursor++]!, marker.contentIndent, columnOffset))
-        } else if (leadingIndent(line) >= marker.contentIndent) {
-          itemLines.push(stripIndent(line, marker.contentIndent, columnOffset))
-          cursor++
-        } else {
+          if (leadingIndent(following, sourceColumn(nextIndex)) < marker.contentIndent) break
+        } else if (leadingIndent(line, column) < marker.contentIndent) {
           if (isBlockStart(line, next())) break
-          itemLines.push(line.trimStart())
+          const trimmed = line.trimStart()
+          itemLines.push(trimmed)
+          columns.push(column + indentWidth(line.slice(0, line.length - trimmed.length), column))
+          cursor++
+          continue
+        }
+
+        while (cursor < nextIndex) {
+          const continuationColumn = sourceColumn()
+          itemLines.push(stripIndent(current(), marker.contentIndent, continuationColumn))
+          columns.push(continuationColumn + marker.contentIndent)
           cursor++
         }
       }
 
       // Removing a list prefix does not move the source tab stops.
-      const parser = createNestedParser(itemLines, columnOffset + marker.contentIndent)
+      const parser = createNestedParser(itemLines, columns)
       items.push({ type: 'listItem', children: parser.parse(), ...(checked !== undefined && { checked }) })
       loose ||= parser.loose
     }

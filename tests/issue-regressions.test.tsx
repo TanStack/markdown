@@ -194,6 +194,8 @@ describe('GitHub issue triage', () => {
     ['- a\n\n\t```\n\tcode\n\t```', '<ul><li><p>a</p><pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">code</code></pre></li></ul>'],
     ['- a\n\n  ```go\n  \tfmt.Println()\n  ```', '<ul><li><p>a</p><pre class="tm-code" data-lang="go"><code class="language-go">\tfmt.Println()</code></pre></li></ul>'],
     ['- a\n\n\t```\n\t\tcode\n\t```', '<ul><li><p>a</p><pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">\tcode</code></pre></li></ul>'],
+    ['> -\ta\n>\n>   b', '<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote>'],
+    ['> - a\n>\n> \tb\n>\n > \tc', '<blockquote><ul><li><p>a</p><p>b</p></li></ul><p>c</p></blockquote>'],
     ['> -  a\n>\n> \tb', '<blockquote><ul><li>a</li></ul><p>b</p></blockquote>'],
     ['> -  a\n>\n>  \tb', '<blockquote><ul><li>a</li></ul><p>b</p></blockquote>'],
     ['> -  a\n>\n>   \tb', '<blockquote><ul><li><p>a</p><p>b</p></li></ul></blockquote>'],
