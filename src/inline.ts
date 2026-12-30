@@ -56,7 +56,7 @@ function parseInlineRaw(
   // Keep speculative link and tag scans from consuming the parser budget.
   // An extension may consume the start of a code span. Keep the original
   // delimiter search when its callbacks could affect the result.
-  const codeSpans: CodeSpanLookahead | undefined = !parsers.length && value.includes('`') ? { scans: budget.scans, options } : undefined
+  const codeSpans: CodeSpanLookahead | undefined = !parsers.length && value.includes('`') ? { ...options, scans: budget.scans } : undefined
 
   const pushText = () => {
     if (done || text) {
@@ -351,9 +351,7 @@ function findClosingRun(value: string, start: number, count: number, budget: Sca
   return -1
 }
 
-interface CodeSpanLookahead extends ScanBudget {
-  options: ParseOptions
-}
+type CodeSpanLookahead = ParseOptions & ScanBudget
 
 type InlineRange = [start: number, end: number, outer: InlineRange | undefined]
 
@@ -379,29 +377,26 @@ function findDelimiter(
       continue
     }
     if (codeSpans) {
-      while (range && index > range[1]) range = range[2]
+      // Ranges nest only inside link labels and end in order, so one pop per step suffices.
+      if (range && index > range[1]) range = range[2]
       const limit = range?.[0] ?? value.length
-      if (marker === '`') {
-        const count = countRun(value, index, '`', budget)
-        if (index < limit) {
-          const close = findClosingRun(value, index + count, count, codeSpans, codeSpans.scans > 0 ? codeSpans : budget)
-          if (close !== -1 && close < limit) index = close
-        }
-        index += count - 1
-        continue
-      }
       if (index < limit) {
-        const options = codeSpans.options
+        if (marker === '`') {
+          const count = countRun(value, index, '`', budget)
+          const close = findClosingRun(value, index + count, count, codeSpans, codeSpans.scans > 0 ? codeSpans : budget)
+          index = (close !== -1 && close < limit ? close : index) + count - 1
+          continue
+        }
         let start = index
         let end = -1
-        if (marker === '<' && options.allowHtml) {
+        if (marker === '<' && codeSpans.allowHtml) {
           end = findInlineHtmlEnd(value, index, codeSpans)
-        } else if (marker === '[' || (marker === '!' && value[index + 1] === '[')) {
-          if (marker === '!') start = ++index
-          // Use separate numbering during a speculative footnote lookup.
-          const link = (marker === '[' && options.footnoteOrder && value[index + 1] === '^'
-            && parseFootnoteReference(value, index, { ...options, footnoteOrder: [], footnoteCounts: {} }, codeSpans))
-            || parseLinkish(value, index, options, codeSpans)
+        } else if (marker === '[') {
+          // An image label starts at its bracket. Use separate numbering
+          // during a speculative footnote lookup.
+          const link = (codeSpans.footnoteOrder && value[index - 1] !== '!' && value[index + 1] === '^'
+            && parseFootnoteReference(value, index, { ...codeSpans, footnoteOrder: [], footnoteCounts: {} }, codeSpans))
+            || parseLinkish(value, index, codeSpans, codeSpans)
           if (link) {
             if ('label' in link) start += link.label.length + 2
             end = link.end - 1
