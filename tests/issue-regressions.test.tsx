@@ -274,9 +274,30 @@ describe('emphasis closers inside code spans (#41)', () => {
     ['**a `**` b**', '<p><strong>a <code>**</code> b</strong></p>'],
     ['~~a `~~` b~~', '<p><del>a <code>~~</code> b</del></p>'],
     ['*a ``x`*`` b*', '<p><em>a <code>x`*</code> b</em></p>'],
+    ['*a \\``b*c` y*', '<p><em>a `<code>b*c</code> y</em></p>'],
+    ['*a [x](/u`v) y* z`*', '<p><em>a <a href="/u&#96;v">x</a> y</em> z`*</p>'],
+    ['*a [x](/u "title`") y* z`*', '<p><em>a <a href="/u" title="title&#96;">x</a> y</em> z`*</p>'],
     ['*a `b* c', '<p><em>a `b</em> c</p>'],
     ['*a \\`*` b', '<p><em>a `</em>` b</p>'],
   ])('renders %j', (source, expected) => {
     expect(renderAll(source)).toBe(expected)
   })
+})
+
+it('keeps a backtick in an HTML attribute out of the code span search', () => {
+  const source = '*a <span title="`"> y* z`*'
+  expect(renderHtml(source, { allowHtml: true })).toBe('<p><em>a <span title="`"> y</em> z`*</p>')
+})
+
+it('keeps parsing later emphasis after unmatched backtick runs', () => {
+  const runs = Array.from({ length: 20 }, (_, index) => '`'.repeat(index + 1) + 'x').join(' ')
+  expect(renderAll(`*a ${runs} z* **done**`)).toBe(`<p><em>a ${runs} z</em> <strong>done</strong></p>`)
+})
+
+it('still recognizes a later code span after unmatched backtick runs', () => {
+  const runs = Array.from({ length: 20 }, (_, index) => '`'.repeat(index + 2) + 'x').join(' ')
+  const prose = 'this is ordinary text '.repeat(16).trimEnd()
+  expect(renderAll(`*a ${runs} z* ${prose} **later \`**\` done**`)).toBe(
+    `<p><em>a ${runs} z</em> ${prose} <strong>later <code>**</code> done</strong></p>`,
+  )
 })

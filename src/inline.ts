@@ -21,8 +21,11 @@ function hasLink(node: InlineNode): boolean {
   return node.type === 'link' || ('children' in node && node.children.some(hasLink))
 }
 
-interface InlineParseBudget {
+interface ScanBudget {
   scans: number
+}
+
+interface InlineParseBudget extends ScanBudget {
   depth: number
   links: number
   parsers: InlineParser[]
@@ -50,6 +53,8 @@ function parseInlineRaw(
   let index = 0
   let text = ''
   let done = ''
+  // Keep speculative link and tag scans from consuming the parser budget.
+  const codeSpans: CodeSpanLookahead | undefined = value.includes('`') ? { scans: budget.scans, options } : undefined
 
   const pushText = () => {
     if (done || text) {
@@ -157,7 +162,7 @@ function parseInlineRaw(
       let close = -1
       if (budget.scans > 0 && size > 2) {
         if (char === '*' && !/\s/.test(value[index + size]!)) {
-          close = findDelimiter(value, index + 3, char, 3, budget)
+          close = findDelimiter(value, index + 3, char, 3, budget, codeSpans)
           size = 2
         }
         if (char === '_') size = 2
@@ -167,7 +172,7 @@ function parseInlineRaw(
         size = 1
         close += 2
       } else if (size <= 2 && (char !== '_' || canUseUnderscore(value[index + size], value[index - 1]))) {
-        close = findDelimiter(value, index + size, char, size, budget)
+        close = findDelimiter(value, index + size, char, size, budget, codeSpans)
       }
       if (close !== -1) {
         pushText()
@@ -184,8 +189,8 @@ function parseInlineRaw(
     }
 
     if (char === '<' && options.allowHtml) {
-      const close = findCharacter(value, index + 1, '>', budget)
-      if (close !== -1 && isInlineHtml(value.slice(index, close + 1))) {
+      const close = findInlineHtmlEnd(value, index, budget)
+      if (close !== -1) {
         pushText()
         nodes.push({ type: 'inlineHtml', value: value.slice(index, close + 1) })
         index = close + 1
@@ -260,7 +265,7 @@ function parseFootnoteReference(value: string, open: number, options: ParseOptio
   }
 }
 
-function parseLinkish(value: string, open: number, options: ParseOptions, budget: InlineParseBudget): ParsedLink | undefined {
+function parseLinkish(value: string, open: number, options: ParseOptions, budget: ScanBudget, tick = -1): ParsedLink | undefined {
   const closeBracket = findBalanced(value, open, '[', ']', budget)
   if (closeBracket === -1) return undefined
 
@@ -270,17 +275,18 @@ function parseLinkish(value: string, open: number, options: ParseOptions, budget
 
   if (value[end] === '(') {
     const closeParen = findBalanced(value, end, '(', ')', budget)
-    if (closeParen === -1) return undefined
+    if (closeParen === -1 || tick > closeParen) return undefined
 
     definition = parseDestination(value.slice(end + 1, closeParen).trim())
     end = closeParen + 1
   } else if (value[end] === '[') {
     const closeReference = findBalanced(value, end, '[', ']', budget)
-    if (closeReference === -1) return undefined
+    if (closeReference === -1 || tick > closeReference) return undefined
 
     definition = options.references?.[normalizeReferenceLabel(value.slice(end + 1, closeReference) || label)]
     end = closeReference + 1
   } else {
+    if (tick > closeBracket) return undefined
     definition = options.references?.[normalizeReferenceLabel(label)]
   }
 
@@ -295,11 +301,16 @@ function parseLinkish(value: string, open: number, options: ParseOptions, budget
   return undefined
 }
 
+function findInlineHtmlEnd(value: string, start: number, budget: ScanBudget, tick = -1): number {
+  const end = findCharacter(value, start + 1, '>', budget)
+  return end !== -1 && tick <= end && isInlineHtml(value.slice(start, end + 1)) ? end : -1
+}
+
 function isInlineHtml(value: string): boolean {
   return /^<(?:!--(?:[\s\S]*--|-?)|\?[\s\S]*\?|![A-Z][\s\S]*|!\[CDATA\[[\s\S]*\]\]|\/[A-Za-z][\w:-]*\s*|[A-Za-z][\w:-]*(?:\s+[A-Za-z_:][\w:.-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?)>$/.test(value)
 }
 
-function findBalanced(value: string, openIndex: number, open: string, close: string, budget: InlineParseBudget): number {
+function findBalanced(value: string, openIndex: number, open: string, close: string, budget: ScanBudget): number {
   // Reject missing closers with a native search, charging the same shared budget.
   if (findCharacter(value, openIndex + 1, close, budget) === -1) return -1
   let depth = 0
@@ -318,7 +329,7 @@ function findBalanced(value: string, openIndex: number, open: string, close: str
   return -1
 }
 
-function countRun(value: string, index: number, char: string, budget?: InlineParseBudget): number {
+function countRun(value: string, index: number, char: string, budget?: ScanBudget): number {
   let count = 0
   while (value[index + count] === char) {
     if (budget && --budget.scans < 0) break
@@ -327,33 +338,69 @@ function countRun(value: string, index: number, char: string, budget?: InlinePar
   return count
 }
 
-function findClosingRun(value: string, start: number, char: string, count: number, budget: InlineParseBudget): number {
+function findClosingRun(value: string, start: number, char: string, count: number, budget: ScanBudget): number {
   let index = start
   while ((index = findCharacter(value, index, char, budget)) !== -1) {
     const size = countRun(value, index, char, budget)
+    if (budget.scans < 0) return -1
     if (size === count) return index
     index += size
   }
   return -1
 }
 
-function findDelimiter(value: string, start: number, char: string, length: number, budget: InlineParseBudget): number {
+interface CodeSpanLookahead extends ScanBudget {
+  options: ParseOptions
+}
+
+function findDelimiter(
+  value: string,
+  start: number,
+  char: string,
+  length: number,
+  budget: InlineParseBudget,
+  codeSpans: CodeSpanLookahead | undefined,
+): number {
   if (char === '~') {
     if (length === 1 && /[\s\d]/.test(value[start]!)) return -1
   } else if (char === '*' && /\s/.test(value[start]!)) return -1
   for (let index = start; index < value.length; index++) {
     if (--budget.scans < 0) return -1
-    if (value[index] === '\\') {
+    const marker = value[index]
+    if (marker === '\\') {
       index++
       continue
     }
-    if (value[index] === '`') {
-      const count = countRun(value, index, '`', budget)
-      const end = findClosingRun(value, index + count, '`', count, budget)
-      index = (end < 0 ? index : end) + count - 1
-      continue
+    if (codeSpans) {
+      if (marker === '`') {
+        const count = countRun(value, index, '`', budget)
+        // Recognize adjacent runs even after speculative searches reach their limit.
+        const probe = codeSpans.scans > 0 ? codeSpans : budget
+        const next = findCharacter(value, index + count, '`', probe)
+        if (next !== -1) {
+          const size = countRun(value, next, '`', probe)
+          const end = size === count && probe.scans >= 0
+            ? next
+            : findClosingRun(value, next + size, '`', count, codeSpans)
+          if (end !== -1) index = end
+        }
+        index += count - 1
+        continue
+      }
+      if (marker === '[' || (marker === '<' && codeSpans.options.allowHtml)) {
+        const tick = findCharacter(value, index + 1, '`', codeSpans)
+        if (tick !== -1) {
+          const end = marker === '['
+            ? (parseLinkish(value, index, codeSpans.options, codeSpans, tick)?.end ?? 0) - 1
+            : findInlineHtmlEnd(value, index, codeSpans, tick)
+          if (end !== -1) {
+            index = end
+            continue
+          }
+        }
+      }
     }
-    if (value[index] !== char) continue
+    if (marker !== char) continue
     const size = countRun(value, index, char, budget)
     if (size < length) continue
     const before = value[index - 1]!
@@ -366,7 +413,7 @@ function findDelimiter(value: string, start: number, char: string, length: numbe
       if (length === 1 && /\s/.test(before)) return -1
     } else {
       if (size > 1 && length === 1) {
-        const close = findDelimiter(value, index + size, char, size, budget)
+        const close = findDelimiter(value, index + size, char, size, budget, codeSpans)
         if (close > index + size) {
           index = close + size - 1
           continue
@@ -383,7 +430,7 @@ function findDelimiter(value: string, start: number, char: string, length: numbe
   return -1
 }
 
-function findCharacter(value: string, start: number, character: string, budget: InlineParseBudget): number {
+function findCharacter(value: string, start: number, character: string, budget: ScanBudget): number {
   if (budget.scans <= 0) return -1
   const index = value.indexOf(character, start)
   budget.scans -= (index < 0 ? value.length : index + 1) - start
