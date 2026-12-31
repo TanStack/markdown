@@ -380,18 +380,20 @@ function extractDefinitions(lines: string[]) {
   let activeFence = ''
   let fenceWidth = 0
   const lastListItems: Array<[number, boolean] | undefined> = []
+  const codeLines: string[] = []
   let index = 0
 
   while (index < lines.length) {
     const line = lines[index]!
     // A fence opened in a list item ends with its item.
     if (fenceWidth && line.slice(0, fenceWidth).trim()) activeFence = '', fenceWidth = 0
+    const inFence = activeFence
     const body = fenceWidth ? line.slice(fenceWidth) : line
     const fence = (!activeFence || body.includes(activeFence)) && definitionFence.exec(body)
     if (fence) {
       const [, indent, markers, delimiter, info] = fence
       if (!activeFence) {
-        if (!markers || opensListItem(lines, index, lastListItems)) {
+        if (!markers || opensListItem(lines, index, lastListItems, codeLines)) {
           activeFence = delimiter!
           if (markers) fenceWidth = indent!.length + markers.length
         }
@@ -399,7 +401,8 @@ function extractDefinitions(lines: string[]) {
         activeFence = ''
         fenceWidth = 0
       }
-    } else if (!activeFence) {
+    }
+    if (!(codeLines[index] = inFence || activeFence) && !fence) {
       const footnote = line.match(/^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/)
       if (footnote) {
         const label = footnote[1]!
@@ -438,25 +441,31 @@ function extractDefinitions(lines: string[]) {
 
 // Mirrors the block rule that only a bullet or `1.` item can interrupt a paragraph, so
 // definitions keep working after a `2. ```` line that is really paragraph text.
-function opensListItem(lines: string[], index: number, lastItems: Array<[number, boolean] | undefined>): boolean {
+function opensListItem(
+  lines: string[],
+  index: number,
+  lastItems: Array<[number, boolean] | undefined>,
+  codeLines: string[],
+): boolean {
   const item = listMarker(lines[index]!)!
   const last = lastItems[item.indent]
   let opens = !item.ordered || item.number === 1
   let previousItem = index
-  for (let line = index - 1; !opens; line--) {
-    const above = lines[line] ?? ''
+  for (let line = index; !opens; ) {
+    const above = lines[--line] ?? ''
     if (previousItem === last?.[0]) {
       opens = last[1]
       break
     }
-    // A heading ends the paragraph, so the next list can start at any number.
-    if (isBlank(above) || headingStart.test(above)) {
+    // A blank line, a code block or an unindented heading ends the paragraph, so the
+    // next list can start at any number. Indented headings stay inside the item above.
+    if (codeLines[line] || isBlank(above) || (above[0] === '#' && headingStart.test(above))) {
       opens = line === previousItem - 1
       break
     }
     const sibling = listMarker(above)
-    if (sibling?.ordered && sibling.indent === item.indent) {
-      opens = sibling.number === 1
+    if (sibling?.indent === item.indent) {
+      opens = !sibling.ordered || sibling.number === 1
       previousItem = line
     }
   }
