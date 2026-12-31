@@ -281,7 +281,14 @@ describe('definitions inside a fence opened on a list marker line (#60)', () => 
     ['text\n2. ```\n   x\n\n   [a]: /u\n\n[a]', '<p>text\n2. ```\nx</p>\n<p><a href="/u">a</a></p>'],
     ['text\n2. a\n3. ```\n   [a]: /u\n\n[a]', '<p>text\n2. a\n3. ```</p>\n<p><a href="/u">a</a></p>'],
     ['1. a\n2. ```\n   [a]: /u\n   ```\n\n[a]', `<ol>\n<li>a</li>\n<li>${code('[a]: /u')}</li>\n</ol>\n<p>[a]</p>`],
+    ['1. a\n# h\ntext\n2. ```\n   [a]: /u\n\n[a]', '<ol>\n<li>a</li>\n</ol>\n<h1 id="h">h</h1>\n<p>text\n2. ```</p>\n<p><a href="/u">a</a></p>'],
+    ['# h\n2. a\n3. ```\n   [a]: /u\n   ```\n\n[a]', `<h1 id="h">h</h1>\n<ol start="2">\n<li>a</li>\n<li>${code('[a]: /u')}</li>\n</ol>\n<p>[a]</p>`],
   ])('keeps %j', (source, expected) => {
     expect(renderAll(source)).toBe(expected)
+  })
+
+  it('keeps fenced definitions after a long run of ordered siblings', () => {
+    const source = '1. a\n' + '2. a\n'.repeat(20_000) + '3. ```\n   [a]: /u\n   ```'
+    expect(renderHtml(source)).toContain(code('[a]: /u'))
   })
 })
