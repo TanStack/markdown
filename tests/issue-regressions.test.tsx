@@ -283,6 +283,8 @@ describe('definitions inside a fence opened on a list marker line (#60)', () => 
     ['text\n2. a\n3. ```\n   [a]: /u\n\n[a]', '<p>text\n2. a\n3. ```</p>\n<p><a href="/u">a</a></p>'],
     ['1. a\n2. ```\n   [a]: /u\n   ```\n\n[a]', `<ol>\n<li>a</li>\n<li>${code('[a]: /u')}</li>\n</ol>\n<p>[a]</p>`],
     ['1. a\n# h\ntext\n2. ```\n   [a]: /u\n\n[a]', '<ol>\n<li>a</li>\n</ol>\n<h1 id="h">h</h1>\n<p>text\n2. ```</p>\n<p><a href="/u">a</a></p>'],
+    ['1. a\n---\ntext\n2. ```\n   [a]: /u\n\n[a]', '<ol>\n<li>a</li>\n</ol>\n<hr>\n<p>text\n2. ```</p>\n<p><a href="/u">a</a></p>'],
+    ['1. a\n> quote\ntext\n2. ```\n   [a]: /u\n\n[a]', '<ol>\n<li>a</li>\n</ol>\n<blockquote>\n<p>quote</p>\n</blockquote>\n<p>text\n2. ```</p>\n<p><a href="/u">a</a></p>'],
     ['# h\n2. a\n3. ```\n   [a]: /u\n   ```\n\n[a]', `<h1 id="h">h</h1>\n<ol start="2">\n<li>a</li>\n<li>${code('[a]: /u')}</li>\n</ol>\n<p>[a]</p>`],
     ['- ```\n  x\n[a]: /u\n\n[a]', `<ul>\n<li>${code('x')}</li>\n</ul>\n<p><a href="/u">a</a></p>`],
     ['- a\n2. ```\n   [a]: /u\n   ```\n\n[a]', `<ul>\n<li>a</li>\n</ul>\n<ol start="2">\n<li>${code('[a]: /u')}</li>\n</ol>\n<p>[a]</p>`],

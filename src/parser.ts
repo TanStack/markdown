@@ -21,7 +21,7 @@ interface BlockParseBudget {
 }
 
 const maxBlockDepth = 64
-const headingStart = /^ {0,3}(#{1,6})(?:[ \t]+(.*)|[ \t]*)$/
+const blockStart = /^ {0,3}(?:`{3,}|~{3,}|#{1,6}(?:\s|$)|([-*_])(?:\s*\1){2,}\s*$|>)/
 const fenceStart = /^( {0,3})(`{3,}|~{3,})(.*)$/
 // Also sees a fence that opens after list markers, so definitions skip its code.
 const definitionFence = /^( {0,3})((?:(?:[-+*]|\d{1,9}[.)]) {1,4})*)(`{3,}|~{3,})(.*)$/
@@ -173,7 +173,7 @@ function createBlockParser(
   }
 
   function parseHeading(): HeadingNode | undefined {
-    const match = headingStart.exec(current())
+    const match = current().match(/^ {0,3}(#{1,6})(?:[ \t]+(.*)|[ \t]*)$/)
     if (!match) return undefined
 
     const depth = match[1]!.length as HeadingNode['depth']
@@ -386,9 +386,8 @@ function extractDefinitions(lines: string[]) {
   while (index < lines.length) {
     const line = lines[index]!
     // A fence opened in a list item ends with its item.
-    if (fenceWidth && line.slice(0, fenceWidth).trim()) activeFence = '', fenceWidth = 0
-    const inFence = activeFence
-    if (inFence) codeIndents[index] = fenceWidth || -1
+    if (fenceWidth && !isBlank(line.slice(0, fenceWidth))) activeFence = '', fenceWidth = 0
+    if (activeFence) codeIndents[index] = fenceWidth || -1
     const body = fenceWidth ? line.slice(fenceWidth) : line
     const fence = (!activeFence || body.includes(activeFence)) && definitionFence.exec(body)
     if (fence) {
@@ -404,7 +403,7 @@ function extractDefinitions(lines: string[]) {
         fenceWidth = 0
       }
     }
-    if (!inFence && !fence) {
+    if (!activeFence && !fence) {
       const footnote = line.match(/^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/)
       if (footnote) {
         const label = footnote[1]!
@@ -460,10 +459,9 @@ function opensListItem(
       break
     }
     // Skip code within a preceding item. Its opening marker still counts as a sibling.
-    const codeIndent = codeIndents[line]
-    if (codeIndent && codeIndent > item.indent) continue
-    // An outer fence, blank line or unindented heading can end the paragraph.
-    if (codeIndent || isBlank(above) || (above[0] === '#' && headingStart.test(above))) {
+    if ((codeIndents[line] ?? 0) > item.indent) continue
+    // A block at the list marker indent or farther left ends the preceding list.
+    if (codeIndents[line] || isBlank(above) || (blockStart.test(above) && leadingSpaces(above) <= item.indent)) {
       opens = line === previousItem - 1
       break
     }
@@ -548,7 +546,7 @@ function leadingSpaces(line: string): number {
 function isBlockStart(line: string, next?: string): boolean {
   const marker = listMarker(line)
   return (
-    /^ {0,3}(?:`{3,}|~{3,}|#{1,6}(?:\s|$)|([-*_])(?:\s*\1){2,}\s*$|>)/.test(line) ||
+    blockStart.test(line) ||
     (marker !== undefined && (!marker.ordered || marker.number === 1)) ||
     (!!next && looksLikeTableHeader(line, next))
   )
