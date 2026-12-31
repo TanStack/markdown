@@ -461,13 +461,18 @@ function opensListItem(
     }
     // Skip code within a preceding item. Its opening marker still counts as a sibling.
     if (codeIndents[line]! > item.indent) continue
-    // A block at the list marker indent or farther left ends the preceding list.
-    if (codeIndents[line] || isBlank(above) || (blockStart.test(above) && leadingSpaces(above) <= item.indent)) {
+    if (codeIndents[line] || isBlank(above)) {
       opens = line === previousItem - 1
       break
     }
-    // A table above ends the list, and the table takes this line as a row.
-    if (leadingSpaces(above) <= item.indent && looksLikeTableHeader(lines[line - 1] ?? '', above)) break
+    // Deeper blocks belong to an earlier item and cannot end the sibling scan.
+    if (leadingSpaces(above) > item.indent) continue
+    if (blockStart.test(above)) {
+      opens = line === previousItem - 1
+      break
+    }
+    // An outer table takes the current marker line as another row.
+    if (looksLikeTableHeader(lines[line - 1] ?? '', above)) break
     const sibling = listMarker(above)
     if (sibling?.indent === item.indent) {
       opens = !sibling.ordered || sibling.number === 1
