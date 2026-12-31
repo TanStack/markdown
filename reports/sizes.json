@@ -1,54 +1,54 @@
 {
-  "generatedAt": "2026-10-01T01:44:15.550Z",
+  "generatedAt": "2026-12-31T05:11:59.927Z",
   "results": [
     {
       "group": "tanstack",
       "name": "parser only",
-      "minBytes": 12648,
-      "gzipBytes": 5217,
-      "brotliBytes": 4823
+      "minBytes": 12534,
+      "gzipBytes": 5316,
+      "brotliBytes": 4898
     },
     {
       "group": "tanstack",
       "name": "html renderer no highlighter",
-      "minBytes": 17839,
-      "gzipBytes": 7048,
-      "brotliBytes": 6483
+      "minBytes": 17754,
+      "gzipBytes": 7192,
+      "brotliBytes": 6578
     },
     {
       "group": "tanstack",
       "name": "html renderer with external highlighter stub",
-      "minBytes": 17875,
-      "gzipBytes": 7068,
-      "brotliBytes": 6474
+      "minBytes": 17790,
+      "gzipBytes": 7213,
+      "brotliBytes": 6598
     },
     {
       "group": "tanstack",
       "name": "react adapter",
-      "minBytes": 17847,
-      "gzipBytes": 6998,
-      "brotliBytes": 6478
+      "minBytes": 17779,
+      "gzipBytes": 7139,
+      "brotliBytes": 6545
     },
     {
       "group": "tanstack",
       "name": "octane adapter",
-      "minBytes": 17784,
-      "gzipBytes": 6964,
-      "brotliBytes": 6438
+      "minBytes": 17716,
+      "gzipBytes": 7101,
+      "brotliBytes": 6520
     },
     {
       "group": "tanstack",
       "name": "docs extension preset",
-      "minBytes": 6285,
-      "gzipBytes": 2273,
-      "brotliBytes": 2059
+      "minBytes": 6196,
+      "gzipBytes": 2288,
+      "brotliBytes": 2070
     },
     {
       "group": "tanstack",
       "name": "callouts extension",
-      "minBytes": 506,
-      "gzipBytes": 335,
-      "brotliBytes": 278
+      "minBytes": 438,
+      "gzipBytes": 329,
+      "brotliBytes": 274
     },
     {
       "group": "tanstack",
@@ -60,16 +60,16 @@
     {
       "group": "tanstack",
       "name": "react adapter with streaming extension",
-      "minBytes": 18539,
-      "gzipBytes": 7183,
-      "brotliBytes": 6621
+      "minBytes": 18471,
+      "gzipBytes": 7318,
+      "brotliBytes": 6706
     },
     {
       "group": "tanstack",
       "name": "tabs transforms",
-      "minBytes": 3152,
-      "gzipBytes": 1206,
-      "brotliBytes": 1076
+      "minBytes": 3154,
+      "gzipBytes": 1214,
+      "brotliBytes": 1075
     },
     {
       "group": "markdown",
@@ -116,44 +116,51 @@
     {
       "group": "tanstack-public",
       "name": ".",
-      "minBytes": 18104,
-      "gzipBytes": 7174,
-      "brotliBytes": 6583
+      "minBytes": 17983,
+      "gzipBytes": 7304,
+      "brotliBytes": 6673
     },
     {
       "group": "tanstack-public",
       "name": "./html",
-      "minBytes": 18064,
-      "gzipBytes": 7161,
-      "brotliBytes": 6580
+      "minBytes": 17944,
+      "gzipBytes": 7289,
+      "brotliBytes": 6654
+    },
+    {
+      "group": "tanstack-public",
+      "name": "./html/streaming",
+      "minBytes": 19519,
+      "gzipBytes": 7828,
+      "brotliBytes": 7161
     },
     {
       "group": "tanstack-public",
       "name": "./parser",
-      "minBytes": 12781,
-      "gzipBytes": 5304,
-      "brotliBytes": 4884
+      "minBytes": 12667,
+      "gzipBytes": 5401,
+      "brotliBytes": 4959
     },
     {
       "group": "tanstack-public",
       "name": "./react",
-      "minBytes": 18047,
-      "gzipBytes": 7108,
-      "brotliBytes": 6563
+      "minBytes": 17979,
+      "gzipBytes": 7250,
+      "brotliBytes": 6646
     },
     {
       "group": "tanstack-public",
       "name": "./octane",
-      "minBytes": 17987,
-      "gzipBytes": 7073,
-      "brotliBytes": 6504
+      "minBytes": 17919,
+      "gzipBytes": 7208,
+      "brotliBytes": 6606
     },
     {
       "group": "tanstack-public",
       "name": "./extensions/callouts",
-      "minBytes": 660,
-      "gzipBytes": 432,
-      "brotliBytes": 360
+      "minBytes": 592,
+      "gzipBytes": 425,
+      "brotliBytes": 356
     },
     {
       "group": "tanstack-public",
@@ -165,23 +172,23 @@
     {
       "group": "tanstack-public",
       "name": "./extensions/docs",
-      "minBytes": 6449,
-      "gzipBytes": 2373,
-      "brotliBytes": 2138
+      "minBytes": 6360,
+      "gzipBytes": 2383,
+      "brotliBytes": 2155
     },
     {
       "group": "tanstack-public",
       "name": "./extensions/framework",
       "minBytes": 1422,
-      "gzipBytes": 706,
-      "brotliBytes": 607
+      "gzipBytes": 707,
+      "brotliBytes": 612
     },
     {
       "group": "tanstack-public",
       "name": "./extensions/headings",
       "minBytes": 1038,
-      "gzipBytes": 573,
-      "brotliBytes": 480
+      "gzipBytes": 581,
+      "brotliBytes": 482
     },
     {
       "group": "tanstack-public",
@@ -193,9 +200,16 @@
     {
       "group": "tanstack-public",
       "name": "./extensions/tabs",
-      "minBytes": 3399,
-      "gzipBytes": 1324,
-      "brotliBytes": 1183
+      "minBytes": 3401,
+      "gzipBytes": 1329,
+      "brotliBytes": 1185
+    },
+    {
+      "group": "tanstack-public",
+      "name": "./extensions/autolinks",
+      "minBytes": 963,
+      "gzipBytes": 630,
+      "brotliBytes": 564
     }
   ]
 }

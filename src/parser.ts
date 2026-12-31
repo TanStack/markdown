@@ -22,6 +22,7 @@ interface BlockParseBudget {
 
 const maxBlockDepth = 64
 const fenceStart = /^( {0,3})(`{3,}|~{3,})(.*)$/
+const htmlStart = /^ {0,3}<(?:[A-Za-z]|(!--)|\/[A-Za-z])/
 
 export function parseMarkdown(markdown: string, options: ParseOptions = {}): MarkdownDocument {
   let lines = normalizeInput(markdown).split('\n')
@@ -35,7 +36,7 @@ export function parseMarkdown(markdown: string, options: ParseOptions = {}): Mar
     }
   }
 
-  const { lines: content, references, footnotes } = extractDefinitions(lines)
+  const { lines: content, references, footnotes } = extractDefinitions(lines, options.allowHtml)
   const footnoteOrder: string[] = []
   const footnoteCounts: Record<string, number> = Object.create(null)
   const hasReferences = Object.keys(references).length
@@ -305,7 +306,7 @@ function createBlockParser(
 
   function parseHtmlBlock(): BlockNode | undefined {
     if (!options.allowHtml) return
-    const startTag = /^ {0,3}<(?:[A-Za-z]|(!--)|\/[A-Za-z])/.exec(current())
+    const startTag = htmlStart.exec(current())
     if (!startTag) return
 
     const start = cursor
@@ -369,17 +370,22 @@ function parseCodeInfo(info: string): Omit<CodeBlockNode, 'type' | 'value'> {
   }
 }
 
-function extractDefinitions(lines: string[]) {
+function extractDefinitions(lines: string[], allowHtml?: boolean) {
   const references: NonNullable<ParseOptions['references']> = Object.create(null)
   const footnotes: NonNullable<ParseOptions['footnotes']> = Object.create(null)
   const footnoteIds = createSlugger(footnoteId)
   const remaining: string[] = []
   let activeFence = ''
+  let html: RegExpExecArray | null | undefined
   let index = 0
 
   while (index < lines.length) {
     const line = lines[index]!
-    const fence = (!activeFence || line.includes(activeFence)) && fenceStart.exec(line)
+    const previous = lines[index - 1] ?? ''
+    // A raw HTML block ends like parseHtmlBlock, and a fence-like line inside it opens no code.
+    if (html && (html[1] ? previous.includes('-->') : isBlank(line))) html = null
+    if (allowHtml && !activeFence && !html && isBlank(previous)) html = htmlStart.exec(line)
+    const fence = !html && (!activeFence || line.includes(activeFence)) && fenceStart.exec(line)
     if (fence) {
       if (!activeFence) activeFence = fence[2]!
       else if (fence[2]!.startsWith(activeFence) && isBlank(fence[3]!)) activeFence = ''

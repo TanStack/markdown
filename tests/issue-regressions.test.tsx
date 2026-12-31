@@ -266,3 +266,22 @@ it('preserves custom inline parser ownership of newline markers', () => {
     markers: '\n', parse: () => ({ length: 1, node: { type: 'text', value: '|' } }),
   } }] })).toBe('<p>a|b</p>')
 })
+
+describe('definitions after fence-like lines in raw HTML blocks', () => {
+  it('keeps a definition after an HTML block that holds a fence-like line', () => {
+    expect(renderHtml('<div>\n```</div>\n\n[a]: /u\n\n[a]', { allowHtml: true })).toContain('<a href="/u">a</a>')
+    expect(renderHtml('<!-- x\n```\n-->\n\n[a]: /u\n\n[a]', { allowHtml: true })).toContain('<a href="/u">a</a>')
+  })
+  it('still treats a fence after an HTML block as code', () => {
+    const html = renderHtml('<div></div>\n\n```\n[a]: /u\n```\n\n[a]', { allowHtml: true })
+    expect(html).toContain('[a]: /u</code>')
+    expect(html).toContain('<p>[a]</p>')
+  })
+  it('still treats a fence after paragraph text with an inline tag as code', () => {
+    const html = renderHtml('text\n<span>x</span>\n\n```\n[a]: /u\n```\n\n[a]', { allowHtml: true })
+    expect(html).toContain('[a]: /u</code>')
+  })
+  it('keeps raw HTML handling off when HTML is not allowed', () => {
+    expect(renderHtml('<div>\n```\n\n[a]: /u\n\n[a]')).toContain('[a]: /u')
+  })
+})
