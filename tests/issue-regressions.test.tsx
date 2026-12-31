@@ -387,3 +387,12 @@ it('keeps emphasis closers visible when an image label contains an HTML-like tag
   const source = '*a ![b <i x="`"> c` d* e`f](u)'
   expect(renderHtml(source, { allowHtml: true })).toBe('<p><em>a ![b <i x="`"> c` d</em> e`f](u)</p>')
 })
+
+it.each([
+  ['*a ![[x**](v)](u) y**`c` b* `z`', '<p><em>a <img src="u" alt="x**"> y**<code>c</code> b</em> <code>z</code></p>'],
+  ['*a [x](u**q`r) s** t* `z`', '<p><em>a <a href="u**q&#96;r">x</a> s** t</em> <code>z</code></p>'],
+  ['*a **[x** y](u`v) b* `z`', '<p><em>a <strong>[x</strong> y](u`v) b</em> <code>z</code></p>'],
+  ['*a [**x](u`v)** b* `z`', '<p><em>a <a href="u&#96;v">**x</a>** b</em> <code>z</code></p>'],
+])('keeps link ranges in step with nested delimiter matches for %j', (source, expected) => {
+  expect(renderAll(source)).toBe(expected)
+})

@@ -355,6 +355,9 @@ type CodeSpanLookahead = ParseOptions & ScanBudget & { ticks: ScanBudget }
 
 type InlineRange = [start: number, end: number, outer: InlineRange | undefined, link: boolean, image: boolean | undefined]
 
+// Ranges open at the closer the last recursive findDelimiter call returned.
+let closerRange: InlineRange | undefined
+
 function findDelimiter(
   value: string,
   start: number,
@@ -362,13 +365,13 @@ function findDelimiter(
   length: number,
   budget: InlineParseBudget,
   codeSpans: CodeSpanLookahead | undefined,
+  range?: InlineRange,
 ): number {
   if (char === '~') {
     if (length === 1 && /[\s\d]/.test(value[start]!)) return -1
   } else if (char === '*' && /\s/.test(value[start]!)) return -1
   // Scan the label for an emphasis closer, including when a nested link would
   // reject the outer link. A backtick in the suffix is not a code-span opener.
-  let range: InlineRange | undefined
   for (let index = start; index < value.length; index++) {
     if (--budget.scans < 0) return -1
     const marker = value[index]
@@ -377,8 +380,8 @@ function findDelimiter(
       continue
     }
     if (codeSpans && codeSpans.scans > 0) {
-      // Ranges nest only inside link labels and end in order, so one pop per step suffices.
-      if (range && index > range[1]) range = range[2]
+      // A recursive delimiter match can step past several nested ranges at once.
+      while (range && index > range[1]) range = range[2]
       const limit = range?.[0] ?? value.length
       if (index < limit) {
         if (marker === '`') {
@@ -427,9 +430,10 @@ function findDelimiter(
       if (length === 1 && /\s/.test(before)) return -1
     } else {
       if (size > 1 && length === 1) {
-        const close = findDelimiter(value, index + size, char, size, budget, codeSpans)
+        const close = findDelimiter(value, index + size, char, size, budget, codeSpans, range)
         if (close > index + size) {
           index = close + size - 1
+          range = closerRange
           continue
         }
       }
@@ -439,6 +443,7 @@ function findDelimiter(
       }
       if (char === '_' && !canUseUnderscore(before, after)) continue
     }
+    closerRange = range
     return index
   }
   return -1
