@@ -290,6 +290,22 @@ describe('definitions after fence-like lines in raw HTML blocks', () => {
     expect(html).toContain('[a]: /inside\n[^n]: literal')
     expect(html).toContain('<p>[a] [^n]</p>')
   })
+  it('tracks raw HTML after a top-level heading', () => {
+    const prefix = '<div>\n```\n</div>\n\n'
+    const tail = '<div>\n```\n</div>\n\n[a]: /u\n\n[a]'
+    expect(renderHtml(prefix + '# h\n' + tail, { allowHtml: true })).toContain('<a href="/u">a</a>')
+
+    const nested = '- item\n  # h\n<div>\n```\n\n[a]: /u\n```\n\n[a]'
+    expect(renderHtml(nested, { allowHtml: true })).toContain('[a]: /u</code>')
+  })
+
+  it('respects block boundaries after removing definitions', () => {
+    const html = '<div> | y\n[ref]: /u\n--- | ---\n```\n\n[a]: /u\n```\n\n[a]'
+    const result = renderHtml(html, { allowHtml: true })
+    expect(result).toContain('<table>')
+    expect(result).toContain('[a]: /u</code>')
+  })
+
   it('only tracks unindented root HTML blocks', () => {
     expect(renderHtml('- item\n\n  <div></div>\n[a]: /u\n\n[a]', { allowHtml: true })).toContain('<a href="/u">a</a>')
     expect(renderHtml('- item\n\n  <!-- x\n[a]: /u\n\n[a]', { allowHtml: true })).toContain('<a href="/u">a</a>')

@@ -36,10 +36,11 @@ export function parseMarkdown(markdown: string, options: ParseOptions = {}): Mar
     }
   }
 
-  const { lines: content, references, footnotes } = extractDefinitions(
+  const { lines: content, references, footnotes } = collectDefinitions(
     lines,
     // Block extensions may claim HTML-looking lines, so only track raw HTML without them.
-    options.allowHtml && !options.extensions?.some(extension => extension.parseBlock),
+    options.allowHtml && markdown.includes('<') && markdown.includes(']:') &&
+      !options.extensions?.some(extension => extension.parseBlock),
   )
   const footnoteOrder: string[] = []
   const footnoteCounts: Record<string, number> = Object.create(null)
@@ -73,6 +74,7 @@ function createBlockParser(
   options: ParseOptions,
   slugger: Slugger,
   budget: BlockParseBudget = { depth: 0 },
+  recordHtmlFence?: (start: number, end: number) => void,
 ) {
   let cursor = 0
   let looseBlocks = false
@@ -122,7 +124,7 @@ function createBlockParser(
   }
 
   function createNestedParser(lines: string[]) {
-    return createBlockParser(lines, options, slugger, budget)
+    return recordHtmlFence ? { parse: () => [], loose: false } : createBlockParser(lines, options, slugger, budget)
   }
 
   function parseExtensionBlock(): BlockNode | undefined {
@@ -181,8 +183,8 @@ function createBlockParser(
     const depth = match[1]!.length as HeadingNode['depth']
     const rawValue = match[2] ?? ''
     const value = rawValue.replace(/(?:^|[ \t]+)#+[ \t]*$/, '').trim()
-    const children = parseInline(value, options)
-    const id = createHeadingId(children)
+    const children = recordHtmlFence ? [] : parseInline(value, options)
+    const id = recordHtmlFence ? undefined : createHeadingId(children)
     cursor++
 
     return { type: 'heading', depth, ...(id && { id }), children }
@@ -296,14 +298,14 @@ function createBlockParser(
       const line = current()
       if (isBlank(line) || isBlockStart(line, next())) break
       const values = splitTableRow(line)
-      rows.push(Array.from({ length: columns }, (_, index) => cell(values[index] ?? '', options)))
+      if (!recordHtmlFence) rows.push(Array.from({ length: columns }, (_, index) => cell(values[index] ?? '', options)))
       cursor++
     }
 
     return {
       type: 'table',
       align,
-      header: headerCells.map(value => cell(value, options)),
+      header: recordHtmlFence ? [] : headerCells.map(value => cell(value, options)),
       rows,
     }
   }
@@ -320,7 +322,10 @@ function createBlockParser(
       while (cursor < inputLines.length && !isBlank(current())) cursor++
     }
 
-    return { type: 'html', value: inputLines.slice(start, cursor).join('\n') }
+    if (recordHtmlFence && inputLines.slice(start + 1, cursor).some(line => fenceStart.test(line))) {
+      recordHtmlFence(start, cursor)
+    }
+    return { type: 'html', value: recordHtmlFence ? '' : inputLines.slice(start, cursor).join('\n') }
   }
 
   function parseParagraph(): BlockNode {
@@ -336,7 +341,7 @@ function createBlockParser(
 
     return {
       type: 'paragraph',
-      children: parseInline(lines.join('\n').trimEnd(), options),
+      children: recordHtmlFence ? [] : parseInline(lines.join('\n').trimEnd(), options),
     }
   }
 
@@ -374,35 +379,47 @@ function parseCodeInfo(info: string): Omit<CodeBlockNode, 'type' | 'value'> {
   }
 }
 
-function extractDefinitions(lines: string[], allowHtml?: boolean) {
+function collectDefinitions(lines: string[], allowHtml?: boolean) {
+  if (!allowHtml) {
+    return extractDefinitions(lines)
+  }
+
+  // Definition lines can change block boundaries. Find HTML ranges in the same
+  // filtered input the block parser would normally receive.
+  const sourceIndices: number[] = []
+  let definitionInFence = false
+  const initial = extractDefinitions(lines, undefined, (index, fence) => {
+    sourceIndices.push(index)
+    definitionInFence ||= !!fence && lines[index]!.includes(']:')
+  })
+  if (!definitionInFence) return initial
+  const htmlEnds: number[] = []
+  createBlockParser(initial.lines, { allowHtml: true }, createSlugger(), undefined, (start, end) => {
+    htmlEnds[sourceIndices[start]!] = sourceIndices[end - 1]! + 1
+  }).parse()
+  return htmlEnds.length ? extractDefinitions(lines, htmlEnds) : initial
+}
+
+function extractDefinitions(lines: string[], htmlEnds?: number[], onContentLine?: (index: number, fence: string) => void) {
   const references: NonNullable<ParseOptions['references']> = Object.create(null)
   const footnotes: NonNullable<ParseOptions['footnotes']> = Object.create(null)
   const footnoteIds = createSlugger(footnoteId)
   const remaining: string[] = []
   let activeFence = ''
-  let html: RegExpExecArray | null | undefined
-  let rootHtml = false
   let index = 0
 
   while (index < lines.length) {
-    const line = lines[index]!
-    const previous = lines[index - 1] ?? ''
-    // A root raw HTML block ends like parseHtmlBlock. Its lines open no fence and hold no definitions.
-    // Only an unindented opener after a blank line or comment is sure to be a root block.
-    // An indented comment may sit in a list item, so it only stops tags inside it from opening blocks.
-    const commentEnd = html?.[1] && previous.includes('-->')
-    if (commentEnd || (html && !html[1] && isBlank(line))) html = null
-    const start = allowHtml && !activeFence && !html && ((commentEnd && rootHtml) || isBlank(previous)) && htmlStart.exec(line)
-    if (start && (line[0] !== '<' ? start[1] : !looksLikeTableHeader(line, lines[index + 1] ?? ''))) {
-      html = start
-      rootHtml = line[0] === '<'
+    const end = !activeFence ? htmlEnds?.[index] : undefined
+    if (end !== undefined) {
+      while (index < end) remaining.push(lines[index++]!)
+      continue
     }
-    const inHtml = html && rootHtml
-    const fence = !inHtml && (!activeFence || line.includes(activeFence)) && fenceStart.exec(line)
+    const line = lines[index]!
+    const fence = (!activeFence || line.includes(activeFence)) && fenceStart.exec(line)
     if (fence) {
       if (!activeFence) activeFence = fence[2]!
       else if (fence[2]!.startsWith(activeFence) && isBlank(fence[3]!)) activeFence = ''
-    } else if (!activeFence && !inHtml) {
+    } else if (!activeFence) {
       const footnote = line.match(/^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/)
       if (footnote) {
         const label = footnote[1]!
@@ -432,6 +449,7 @@ function extractDefinitions(lines: string[], allowHtml?: boolean) {
       }
     }
 
+    onContentLine?.(index, activeFence)
     remaining.push(line)
     index++
   }
