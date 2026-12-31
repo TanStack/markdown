@@ -21,18 +21,18 @@ describe('bundle budgets', () => {
 
     // Node 24 ceilings include the bounded Unicode blockquote fix.
     // Separately imported extension ceilings are unchanged.
-    // Core ceilings include up to 59 B gzip for skipping fence-like lines in raw HTML blocks.
+    // Core ceilings include up to 76 B gzip for skipping fence-like lines in raw HTML blocks.
     for (const [result, min, gzip, brotli] of [
-      [parser, 12649, 5316, 4898],
-      [html, 17840, 7192, 6578],
-      [react, 17848, 7139, 6545],
-      [octane, 17785, 7101, 6520],
-      [pluggable, 17876, 7213, 6598],
+      [parser, 12649, 5331, 4898],
+      [html, 17840, 7209, 6591],
+      [react, 17848, 7155, 6559],
+      [octane, 17785, 7118, 6532],
+      [pluggable, 17876, 7229, 6611],
       [streaming, 699, 311, 253],
-      [callouts, 506, 335, 278],
-      [reactStreaming, 18540, 7318, 6706],
-      [docs, 6423, 2292, 2073],
-      [tabs, 3290, 1221, 1082],
+      [callouts, 506, 329, 274],
+      [reactStreaming, 18540, 7338, 6726],
+      [docs, 6423, 2288, 2070],
+      [tabs, 3290, 1214, 1075],
     ] as const) {
       expect(result.minBytes).toBeLessThanOrEqual(min)
       expect(result.gzipBytes).toBeLessThanOrEqual(gzip)
@@ -43,20 +43,20 @@ describe('bundle budgets', () => {
 
   it('also protects the complete namespace of every public entry point', async () => {
     const budgets: Record<string, number[]> = {
-      '.': [18105, 7304, 6673],
-      './html': [18065, 7289, 6654],
-      './html/streaming': [19605, 7828, 7161],
-      './parser': [12782, 5401, 4959],
-      './react': [18048, 7250, 6646],
-      './octane': [17988, 7208, 6606],
-      './extensions/autolinks': [994, 632, 568],
-      './extensions/callouts': [660, 432, 360],
+      '.': [18105, 7318, 6690],
+      './html': [18065, 7304, 6668],
+      './html/streaming': [19605, 7843, 7169],
+      './parser': [12782, 5417, 4972],
+      './react': [18048, 7266, 6653],
+      './octane': [17988, 7228, 6621],
+      './extensions/autolinks': [994, 630, 564],
+      './extensions/callouts': [660, 425, 356],
       './extensions/comment-components': [1073, 647, 542],
-      './extensions/docs': [6587, 2392, 2162],
-      './extensions/framework': [1470, 734, 630],
+      './extensions/docs': [6587, 2383, 2155],
+      './extensions/framework': [1470, 707, 612],
       './extensions/headings': [1038, 581, 482],
       './extensions/streaming': [838, 403, 334],
-      './extensions/tabs': [3537, 1338, 1185],
+      './extensions/tabs': [3537, 1329, 1185],
     }
     expect(publicEntries.map(entry => entry.name).sort()).toEqual(Object.keys(budgets).sort())
     for (const entry of publicEntries) {

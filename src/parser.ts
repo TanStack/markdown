@@ -382,14 +382,15 @@ function extractDefinitions(lines: string[], allowHtml?: boolean) {
   while (index < lines.length) {
     const line = lines[index]!
     const previous = lines[index - 1] ?? ''
-    // A raw HTML block ends like parseHtmlBlock, and a fence-like line inside it opens no code.
-    if (html && (html[1] ? previous.includes('-->') : isBlank(line))) html = null
-    if (allowHtml && !activeFence && !html && isBlank(previous)) html = htmlStart.exec(line)
+    // A raw HTML block ends like parseHtmlBlock. Its lines open no fence and hold no definitions.
+    const commentEnd = html?.[1] && previous.includes('-->')
+    if (commentEnd || (html && !html[1] && isBlank(line))) html = null
+    if (allowHtml && !activeFence && !html && (commentEnd || isBlank(previous))) html = htmlStart.exec(line)
     const fence = !html && (!activeFence || line.includes(activeFence)) && fenceStart.exec(line)
     if (fence) {
       if (!activeFence) activeFence = fence[2]!
       else if (fence[2]!.startsWith(activeFence) && isBlank(fence[3]!)) activeFence = ''
-    } else if (!activeFence) {
+    } else if (!activeFence && !html) {
       const footnote = line.match(/^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/)
       if (footnote) {
         const label = footnote[1]!

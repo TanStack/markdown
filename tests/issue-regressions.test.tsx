@@ -281,6 +281,14 @@ describe('definitions after fence-like lines in raw HTML blocks', () => {
     const html = renderHtml('text\n<span>x</span>\n\n```\n[a]: /u\n```\n\n[a]', { allowHtml: true })
     expect(html).toContain('[a]: /u</code>')
   })
+  it('starts an HTML block right after a comment ends', () => {
+    expect(renderHtml('<!--\n```\n-->\n<div>\n```\n</div>\n\n[a]: /u\n\n[a]', { allowHtml: true })).toContain('<a href="/u">a</a>')
+  })
+  it('keeps definition-like lines inside raw HTML as HTML', () => {
+    const html = renderHtml('<div>\n```\n[a]: /inside\n[^n]: literal\n</div>\n\n[a] [^n]', { allowHtml: true })
+    expect(html).toContain('[a]: /inside\n[^n]: literal')
+    expect(html).toContain('<p>[a] [^n]</p>')
+  })
   it('keeps raw HTML handling off when HTML is not allowed', () => {
     expect(renderHtml('<div>\n```\n\n[a]: /u\n\n[a]')).toContain('[a]: /u')
   })

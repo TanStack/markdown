@@ -1,40 +1,40 @@
 {
-  "generatedAt": "2026-12-31T05:11:59.927Z",
+  "generatedAt": "2026-12-31T05:23:33.366Z",
   "results": [
     {
       "group": "tanstack",
       "name": "parser only",
-      "minBytes": 12534,
-      "gzipBytes": 5316,
+      "minBytes": 12558,
+      "gzipBytes": 5331,
       "brotliBytes": 4898
     },
     {
       "group": "tanstack",
       "name": "html renderer no highlighter",
-      "minBytes": 17754,
-      "gzipBytes": 7192,
-      "brotliBytes": 6578
+      "minBytes": 17778,
+      "gzipBytes": 7209,
+      "brotliBytes": 6591
     },
     {
       "group": "tanstack",
       "name": "html renderer with external highlighter stub",
-      "minBytes": 17790,
-      "gzipBytes": 7213,
-      "brotliBytes": 6598
+      "minBytes": 17814,
+      "gzipBytes": 7229,
+      "brotliBytes": 6611
     },
     {
       "group": "tanstack",
       "name": "react adapter",
-      "minBytes": 17779,
-      "gzipBytes": 7139,
-      "brotliBytes": 6545
+      "minBytes": 17803,
+      "gzipBytes": 7155,
+      "brotliBytes": 6559
     },
     {
       "group": "tanstack",
       "name": "octane adapter",
-      "minBytes": 17716,
-      "gzipBytes": 7101,
-      "brotliBytes": 6520
+      "minBytes": 17740,
+      "gzipBytes": 7118,
+      "brotliBytes": 6532
     },
     {
       "group": "tanstack",
@@ -60,9 +60,9 @@
     {
       "group": "tanstack",
       "name": "react adapter with streaming extension",
-      "minBytes": 18471,
-      "gzipBytes": 7318,
-      "brotliBytes": 6706
+      "minBytes": 18495,
+      "gzipBytes": 7338,
+      "brotliBytes": 6726
     },
     {
       "group": "tanstack",
@@ -116,44 +116,44 @@
     {
       "group": "tanstack-public",
       "name": ".",
-      "minBytes": 17983,
-      "gzipBytes": 7304,
-      "brotliBytes": 6673
+      "minBytes": 18007,
+      "gzipBytes": 7318,
+      "brotliBytes": 6690
     },
     {
       "group": "tanstack-public",
       "name": "./html",
-      "minBytes": 17944,
-      "gzipBytes": 7289,
-      "brotliBytes": 6654
+      "minBytes": 17968,
+      "gzipBytes": 7304,
+      "brotliBytes": 6668
     },
     {
       "group": "tanstack-public",
       "name": "./html/streaming",
-      "minBytes": 19519,
-      "gzipBytes": 7828,
-      "brotliBytes": 7161
+      "minBytes": 19543,
+      "gzipBytes": 7843,
+      "brotliBytes": 7169
     },
     {
       "group": "tanstack-public",
       "name": "./parser",
-      "minBytes": 12667,
-      "gzipBytes": 5401,
-      "brotliBytes": 4959
+      "minBytes": 12691,
+      "gzipBytes": 5417,
+      "brotliBytes": 4972
     },
     {
       "group": "tanstack-public",
       "name": "./react",
-      "minBytes": 17979,
-      "gzipBytes": 7250,
-      "brotliBytes": 6646
+      "minBytes": 18003,
+      "gzipBytes": 7266,
+      "brotliBytes": 6653
     },
     {
       "group": "tanstack-public",
       "name": "./octane",
-      "minBytes": 17919,
-      "gzipBytes": 7208,
-      "brotliBytes": 6606
+      "minBytes": 17943,
+      "gzipBytes": 7228,
+      "brotliBytes": 6621
     },
     {
       "group": "tanstack-public",
