@@ -387,7 +387,7 @@ function extractDefinitions(lines: string[]) {
     const line = lines[index]!
     // A fence opened in a list item ends with its item.
     if (fenceWidth && !isBlank(line.slice(0, fenceWidth))) activeFence = '', fenceWidth = 0
-    if (activeFence) codeIndents[index] = fenceWidth || -1
+    if (fenceWidth) codeIndents[index] = fenceWidth
     const body = fenceWidth ? line.slice(fenceWidth) : line
     const fence = (!activeFence || body.includes(activeFence)) && definitionFence.exec(body)
     if (fence) {
@@ -396,9 +396,10 @@ function extractDefinitions(lines: string[]) {
         if (!markers || opensListItem(lines, index, lastListItems, codeIndents)) {
           activeFence = delimiter!
           if (markers) fenceWidth = indent!.length + markers.length
-          else codeIndents[index] = -1
         }
       } else if (!markers && delimiter!.startsWith(activeFence) && isBlank(info!)) {
+        // A top-level fence is a boundary only after its closer.
+        codeIndents[index] ??= -1
         activeFence = ''
         fenceWidth = 0
       }
