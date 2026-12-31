@@ -56,7 +56,7 @@ function parseInlineRaw(
   // Keep speculative link and tag scans from consuming the parser budget.
   // An extension may consume the start of a code span. Keep the original
   // delimiter search when its callbacks could affect the result.
-  const codeSpans: CodeSpanLookahead | undefined = !parsers.length && value.includes('`') ? { ...options, scans: budget.scans } : undefined
+  const codeSpans: CodeSpanLookahead | undefined = !parsers.length && value.includes('`') ? { ...options, scans: budget.scans, ticks: { scans: budget.scans } } : undefined
 
   const pushText = () => {
     if (done || text) {
@@ -351,9 +351,9 @@ function findClosingRun(value: string, start: number, count: number, budget: Sca
   return -1
 }
 
-type CodeSpanLookahead = ParseOptions & ScanBudget
+type CodeSpanLookahead = ParseOptions & ScanBudget & { ticks: ScanBudget }
 
-type InlineRange = [start: number, end: number, outer: InlineRange | undefined]
+type InlineRange = [start: number, end: number, outer: InlineRange | undefined, link: boolean]
 
 function findDelimiter(
   value: string,
@@ -383,26 +383,34 @@ function findDelimiter(
       if (index < limit) {
         if (marker === '`') {
           const count = countRun(value, index, '`', budget)
-          const close = findClosingRun(value, index + count, count, codeSpans, codeSpans.scans > 0 ? codeSpans : budget)
+          const ticks = codeSpans.ticks
+          const close = findClosingRun(value, index + count, count, ticks, ticks.scans > 0 ? ticks : budget)
           index = (close !== -1 && close < limit ? close : index) + count - 1
           continue
         }
         let start = index
         let end = -1
+        let nestedLink = false
         if (marker === '<' && codeSpans.allowHtml) {
           end = findInlineHtmlEnd(value, index, codeSpans)
-        } else if (marker === '[') {
-          // An image label starts at its bracket. Use separate numbering
-          // during a speculative footnote lookup.
-          const link = (codeSpans.footnoteOrder && value[index - 1] !== '!' && value[index + 1] === '^'
-            && parseFootnoteReference(value, index, { ...codeSpans, footnoteOrder: [], footnoteCounts: {} }, codeSpans))
-            || parseLinkish(value, index, codeSpans, codeSpans)
+        } else if (marker === '[' || (marker === '!' && value[index + 1] === '[')) {
+          const image = marker === '!'
+          const bracket = index + Number(image)
+          const link = (!image && codeSpans.footnoteOrder && value[bracket + 1] === '^'
+            && parseFootnoteReference(value, bracket, { ...codeSpans, footnoteOrder: [], footnoteCounts: {} }, codeSpans))
+            || parseLinkish(value, bracket, codeSpans, codeSpans)
           if (link) {
-            if ('label' in link) start += link.label.length + 2
+            index = bracket
+            nestedLink = !image
+            if ('label' in link) start = bracket + link.label.length + 2
             end = link.end - 1
           }
         }
-        if (end !== -1 && end < limit) range = [start, end, range]
+        if (end !== -1 && end < limit) {
+          // A nested link or footnote rejects the parent link, exposing its suffix.
+          if (nestedLink && range?.[3]) range = range[2]
+          range = [start, end, range, nestedLink && start !== index]
+        }
       }
     }
     if (marker !== char) continue

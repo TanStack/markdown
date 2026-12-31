@@ -350,3 +350,23 @@ it('still recognizes a later code span after unmatched backtick runs', () => {
     `<p><em>a ${runs} z</em> ${prose} <strong>later <code>**</code> done</strong></p>`,
   )
 })
+
+it.each(['!', '\\!'])('keeps a defined footnote after a literal %s inside emphasis', (bang) => {
+  const source = '*a ' + bang + '[^x`y] b* `z`\n\n[^x`y]: note'
+  const html = renderHtml(source)
+  expect(html).toContain('<em>a !<sup>')
+  expect(html).toContain('</sup> b</em> <code>z</code>')
+})
+
+it('keeps code spans active after a rejected outer link', () => {
+  expect(renderAll('*a [b [c](d)](q`r) s` t* u`v`')).toBe(
+    '<p><em>a [b <a href="d">c</a>](q<code>r) s</code> t</em> u<code>v</code></p>',
+  )
+})
+
+it('still recognizes link metadata after unmatched backticks consume the lookahead budget', () => {
+  const runs = Array.from({ length: 20 }, (_, index) => '`'.repeat(index + 2) + 'x').join(' ')
+  const prose = 'this is ordinary text '.repeat(16).trimEnd()
+  const source = '*a ' + runs + ' z* ' + prose + ' *later [x](u`v) b* `z`'
+  expect(renderAll(source)).toContain('<em>later <a href="u&#96;v">x</a> b</em> <code>z</code>')
+})
