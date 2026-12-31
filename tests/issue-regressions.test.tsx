@@ -370,3 +370,15 @@ it('still recognizes link metadata after unmatched backticks consume the lookahe
   const source = '*a ' + runs + ' z* ' + prose + ' *later [x](u`v) b* `z`'
   expect(renderAll(source)).toContain('<em>later <a href="u&#96;v">x</a> b</em> <code>z</code>')
 })
+
+it.each(['[x ', '[x]( '])('keeps later emphasis after unmatched %j brackets use up the lookahead', (bracket) => {
+  const source = '*a ' + bracket.repeat(16) + 'z* *later [x](u`v) b* `z`'
+  expect(renderAll(source)).toContain('<em>later <a href="u&#96;v">x</a> b</em> <code>z</code>')
+})
+
+it.each([
+  '*a ![[x [^n]](q`r) t* s`](u)\n\n[^n]: note',
+  '*a ![b [c [^n]](q`r) t* s`](u)](v)\n\n[^n]: note',
+])('does not probe footnotes inside image labels for %j', (source) => {
+  expect(renderHtml(source)).toContain('](q`r) t</em> s`](u)')
+})

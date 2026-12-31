@@ -353,7 +353,7 @@ function findClosingRun(value: string, start: number, count: number, budget: Sca
 
 type CodeSpanLookahead = ParseOptions & ScanBudget & { ticks: ScanBudget }
 
-type InlineRange = [start: number, end: number, outer: InlineRange | undefined, link: boolean]
+type InlineRange = [start: number, end: number, outer: InlineRange | undefined, link: boolean, image: boolean | undefined]
 
 function findDelimiter(
   value: string,
@@ -376,7 +376,7 @@ function findDelimiter(
       index++
       continue
     }
-    if (codeSpans) {
+    if (codeSpans && codeSpans.scans > 0) {
       // Ranges nest only inside link labels and end in order, so one pop per step suffices.
       if (range && index > range[1]) range = range[2]
       const limit = range?.[0] ?? value.length
@@ -396,7 +396,8 @@ function findDelimiter(
         } else if (marker === '[' || (marker === '!' && value[index + 1] === '[')) {
           const image = marker === '!'
           const bracket = index + Number(image)
-          const link = (!image && codeSpans.footnoteOrder && value[bracket + 1] === '^'
+          // Image labels parse without footnotes, like the main parser.
+          const link = (!(image || range?.[4]) && codeSpans.footnoteOrder && value[bracket + 1] === '^'
             && parseFootnoteReference(value, bracket, { ...codeSpans, footnoteOrder: [], footnoteCounts: {} }, codeSpans))
             || parseLinkish(value, bracket, codeSpans, codeSpans)
           if (link) {
@@ -409,7 +410,7 @@ function findDelimiter(
         if (end !== -1 && end < limit) {
           // A nested link or footnote rejects the parent link, exposing its suffix.
           if (nestedLink && range?.[3]) range = range[2]
-          range = [start, end, range, nestedLink && start !== index]
+          range = [start, end, range, nestedLink && start !== index, marker === '!' || range?.[4]]
         }
       }
     }
