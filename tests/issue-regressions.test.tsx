@@ -266,3 +266,60 @@ it('preserves custom inline parser ownership of newline markers', () => {
     markers: '\n', parse: () => ({ length: 1, node: { type: 'text', value: '|' } }),
   } }] })).toBe('<p>a|b</p>')
 })
+
+describe('definitions inside a fence opened on a list marker line (#60)', () => {
+  const code = (value: string) => `<pre class="tm-code" data-lang="plaintext"><code class="language-plaintext">${value}</code></pre>`
+  it.each([
+    ['- ```\n  [a]: b\n  c\n  ```', `<ul>\n<li>${code('[a]: b\nc')}</li>\n</ul>`],
+    ['- - ```\n    [^1]: n\n    ```\n\nhi[^1]', `<ul>\n<li><ul>\n<li>${code('[^1]: n')}</li>\n</ul></li>\n</ul>\n<p>hi[^1]</p>`],
+    ['1. ```\n   [^1]: n\n   ```\n\nhi[^1]', `<ol>\n<li>${code('[^1]: n')}</li>\n</ol>\n<p>hi[^1]</p>`],
+    ['- ```\n  x\n  ```\n\nsee [r]\n\n[r]: /u', `<ul>\n<li>${code('x')}</li>\n</ul>\n<p>see <a href="/u">r</a></p>`],
+    ['10. ```\n    x\n    ```\n\n[r]\n\n[r]: /u', `<ol start="10">\n<li>${code('x')}</li>\n</ol>\n<p><a href="/u">r</a></p>`],
+    ['- ```\n  x\n\nsee [r]\n\n[r]: /u', `<ul>\n<li>${code('x')}</li>\n</ul>\n<p>see <a href="/u">r</a></p>`],
+    ['1. ```\n   x\n   ```\n   text\n2. ```\n   [a]: /u\n   ```\n\n[a]', `<ol>\n<li>${code('x')}text</li>\n<li>${code('[a]: /u')}</li>\n</ol>\n<p>[a]</p>`],
+    // `2.` cannot start a list inside a paragraph, so no fence opens and the definitions stay.
+    ['text\n2. ```\n   [a]: /u\n\n[a]', '<p>text\n2. ```</p>\n<p><a href="/u">a</a></p>'],
+    ['text\n2. ```\n   x\n\n   [a]: /u\n\n[a]', '<p>text\n2. ```\nx</p>\n<p><a href="/u">a</a></p>'],
+    ['text\n2. a\n3. ```\n   [a]: /u\n\n[a]', '<p>text\n2. a\n3. ```</p>\n<p><a href="/u">a</a></p>'],
+    ['1. a\n2. ```\n   [a]: /u\n   ```\n\n[a]', `<ol>\n<li>a</li>\n<li>${code('[a]: /u')}</li>\n</ol>\n<p>[a]</p>`],
+    ['1. a\n# h\ntext\n2. ```\n   [a]: /u\n\n[a]', '<ol>\n<li>a</li>\n</ol>\n<h1 id="h">h</h1>\n<p>text\n2. ```</p>\n<p><a href="/u">a</a></p>'],
+    ['1. a\n---\ntext\n2. ```\n   [a]: /u\n\n[a]', '<ol>\n<li>a</li>\n</ol>\n<hr>\n<p>text\n2. ```</p>\n<p><a href="/u">a</a></p>'],
+    ['1. a\n> quote\ntext\n2. ```\n   [a]: /u\n\n[a]', '<ol>\n<li>a</li>\n</ol>\n<blockquote>\n<p>quote</p>\n</blockquote>\n<p>text\n2. ```</p>\n<p><a href="/u">a</a></p>'],
+    ['# h\n2. a\n3. ```\n   [a]: /u\n   ```\n\n[a]', `<h1 id="h">h</h1>\n<ol start="2">\n<li>a</li>\n<li>${code('[a]: /u')}</li>\n</ol>\n<p>[a]</p>`],
+    ['- ```\n  x\n[a]: /u\n\n[a]', `<ul>\n<li>${code('x')}</li>\n</ul>\n<p><a href="/u">a</a></p>`],
+    ['- a\n2. ```\n   [a]: /u\n   ```\n\n[a]', `<ul>\n<li>a</li>\n</ul>\n<ol start="2">\n<li>${code('[a]: /u')}</li>\n</ol>\n<p>[a]</p>`],
+    ['```\n1. a\n```\ntext\n2. ```\n   [a]: /u\n\n[a]', `${code('1. a')}\n<p>text\n2. \`\`\`</p>\n<p><a href="/u">a</a></p>`],
+    // `#` followed by a non-breaking space is paragraph text, as in parseHeading.
+    ['#\u00a0h\n2. ```\n   [a]: /u\n\n[a]', '<p>#\u00a0h\n2. ```</p>\n<p><a href="/u">a</a></p>'],
+    ['a\n#\u00a0h\nb', '<p>a\n#\u00a0h\nb</p>'],
+    // A table ends the list above and takes the `2.` line as a row.
+    ['1. a\nh | h\n- | -\n2. ```\n   [a]: /u\n[a]', '<ol>\n<li>a</li>\n</ol>\n<table><thead><tr><th>h</th><th>h</th></tr></thead><tbody><tr><td>2. ```</td><td></td></tr><tr><td><a href="/u">a</a></td><td></td></tr></tbody></table>'],
+    ['1. a\nh | h\n| - | - |\n2. ```\n   [a]: /u\n[a]', '<ol>\n<li>a</li>\n</ol>\n<table><thead><tr><th>h</th><th>h</th></tr></thead><tbody><tr><td>2. ```</td><td></td></tr><tr><td><a href="/u">a</a></td><td></td></tr></tbody></table>'],
+  ])('keeps %j', (source, expected) => {
+    expect(renderAll(source)).toBe(expected)
+  })
+
+  it('keeps definitions in a fence after a heading inside the item above', () => {
+    const html = renderHtml('1. a\n   # h\n   text\n2. ```\n   [a]: /u\n   ```\n\n[a]')
+    expect(html).toContain(code('[a]: /u'))
+    expect(html).toContain('<p>[a]</p>')
+  })
+
+  it('keeps definitions in a fence after a table inside the item above', () => {
+    const html = renderHtml('1. a\n   h | h\n   - | -\n2. ```\n   [a]: /u\n   [^1]: n\n   ```\n[a]')
+    expect(html).toContain(code('[a]: /u\n[^1]: n'))
+    expect(html).not.toContain('href')
+  })
+
+  it('stays linear when bullets and ordered fences alternate', () => {
+    const source = '1. a\n' + '2. ```\n- ```\n'.repeat(20_000) + '\n[a]: /u\n\n[a]'
+    const start = performance.now()
+    renderHtml(source)
+    expect(performance.now() - start).toBeLessThan(2_000)
+  })
+
+  it('keeps fenced definitions after a long run of ordered siblings', () => {
+    const source = '1. a\n' + '2. a\n'.repeat(20_000) + '3. ```\n   [a]: /u\n   ```'
+    expect(renderHtml(source)).toContain(code('[a]: /u'))
+  })
+})

@@ -21,7 +21,10 @@ interface BlockParseBudget {
 }
 
 const maxBlockDepth = 64
+const blockStart = /^ {0,3}(?:`{3,}|~{3,}|#{1,6}(?:[ \t]|$)|([-*_])(?:\s*\1){2,}\s*$|>)/
 const fenceStart = /^( {0,3})(`{3,}|~{3,})(.*)$/
+// Also sees a fence that opens after list markers, so definitions skip its code.
+const definitionFence = /^( {0,3})((?:(?:[-+*]|\d{1,9}[.)]) {1,4})*)(`{3,}|~{3,})(.*)$/
 
 export function parseMarkdown(markdown: string, options: ParseOptions = {}): MarkdownDocument {
   let lines = normalizeInput(markdown).split('\n')
@@ -375,15 +378,33 @@ function extractDefinitions(lines: string[]) {
   const footnoteIds = createSlugger(footnoteId)
   const remaining: string[] = []
   let activeFence = ''
+  let fenceWidth = 0
+  const lastListItems: Array<[number, boolean] | undefined> = []
+  const codeIndents: number[] = []
   let index = 0
 
   while (index < lines.length) {
     const line = lines[index]!
-    const fence = (!activeFence || line.includes(activeFence)) && fenceStart.exec(line)
+    // A fence opened in a list item ends with its item.
+    if (fenceWidth && !isBlank(line.slice(0, fenceWidth))) activeFence = '', fenceWidth = 0
+    if (fenceWidth) codeIndents[index] = fenceWidth
+    const body = line.slice(fenceWidth)
+    const fence = (!activeFence || body.includes(activeFence)) && definitionFence.exec(body)
     if (fence) {
-      if (!activeFence) activeFence = fence[2]!
-      else if (fence[2]!.startsWith(activeFence) && isBlank(fence[3]!)) activeFence = ''
-    } else if (!activeFence) {
+      const [, indent, markers, delimiter, info] = fence
+      if (!activeFence) {
+        if (!markers || opensListItem(lines, index, lastListItems, codeIndents)) {
+          activeFence = delimiter!
+          if (markers) fenceWidth = indent!.length + markers.length
+        }
+      } else if (!markers && delimiter!.startsWith(activeFence) && isBlank(info!)) {
+        // A top-level fence is a boundary only after its closer.
+        codeIndents[index] ??= -1
+        activeFence = ''
+        fenceWidth = 0
+      }
+    }
+    if (!activeFence && !fence) {
       const footnote = line.match(/^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/)
       if (footnote) {
         const label = footnote[1]!
@@ -418,6 +439,48 @@ function extractDefinitions(lines: string[]) {
   }
 
   return { lines: remaining, references, footnotes }
+}
+
+// Mirrors the block rule that only a bullet or `1.` item can interrupt a paragraph, so
+// definitions keep working after a `2. ```` line that is really paragraph text.
+function opensListItem(
+  lines: string[],
+  index: number,
+  lastItems: Array<[number, boolean] | undefined>,
+  codeIndents: number[],
+): boolean {
+  const item = listMarker(lines[index]!)!
+  const last = lastItems[item.indent]
+  let opens = !item.ordered || item.number === 1
+  let previousItem = index
+  for (let line = index; !opens; ) {
+    const above = lines[--line] ?? ''
+    if (previousItem === last?.[0]) {
+      opens = last[1]
+      break
+    }
+    // Skip code within a preceding item. Its opening marker still counts as a sibling.
+    if (codeIndents[line]! > item.indent) continue
+    if (codeIndents[line] || isBlank(above)) {
+      opens = line === previousItem - 1
+      break
+    }
+    // Deeper blocks belong to an earlier item and cannot end the sibling scan.
+    if (leadingSpaces(above) > item.indent) continue
+    if (blockStart.test(above)) {
+      opens = line === previousItem - 1
+      break
+    }
+    // An outer table takes the current marker line as another row.
+    if (looksLikeTableHeader(lines[line - 1] ?? '', above)) break
+    const sibling = listMarker(above)
+    if (sibling?.indent === item.indent) {
+      opens = !sibling.ordered || sibling.number === 1
+      previousItem = line
+    }
+  }
+  lastItems[item.indent] = [index, opens]
+  return opens
 }
 
 function createFootnotesBlock(
@@ -491,7 +554,7 @@ function leadingSpaces(line: string): number {
 function isBlockStart(line: string, next?: string): boolean {
   const marker = listMarker(line)
   return (
-    /^ {0,3}(?:`{3,}|~{3,}|#{1,6}(?:\s|$)|([-*_])(?:\s*\1){2,}\s*$|>)/.test(line) ||
+    blockStart.test(line) ||
     (marker !== undefined && (!marker.ordered || marker.number === 1)) ||
     (!!next && looksLikeTableHeader(line, next))
   )
