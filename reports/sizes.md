@@ -1,20 +1,20 @@
 # Bundle Size Results
 
-Generated: 2026-12-31T07:13:06.191Z
+Generated: 2026-12-31T07:21:59.979Z
 
 Bundles are ESM, browser-targeted, minified with esbuild, then gzip and brotli compressed. Framework runtimes are externalized for the React and Octane adapters.
 
 | Group | Entry | Min bytes | Gzip bytes | Brotli bytes |
 | :--- | :--- | ---: | ---: | ---: |
-| tanstack | parser only | 12626 | 5362 | 4928 |
-| tanstack | html renderer no highlighter | 17847 | 7236 | 6622 |
-| tanstack | html renderer with external highlighter stub | 17883 | 7257 | 6643 |
-| tanstack | react adapter | 17872 | 7182 | 6586 |
-| tanstack | octane adapter | 17809 | 7150 | 6562 |
+| tanstack | parser only | 12668 | 5392 | 4949 |
+| tanstack | html renderer no highlighter | 17889 | 7264 | 6670 |
+| tanstack | html renderer with external highlighter stub | 17925 | 7285 | 6694 |
+| tanstack | react adapter | 17914 | 7210 | 6611 |
+| tanstack | octane adapter | 17851 | 7178 | 6585 |
 | tanstack | docs extension preset | 6196 | 2288 | 2070 |
 | tanstack | callouts extension | 438 | 329 | 274 |
 | tanstack | streaming extension | 699 | 311 | 253 |
-| tanstack | react adapter with streaming extension | 18564 | 7364 | 6754 |
+| tanstack | react adapter with streaming extension | 18606 | 7394 | 6773 |
 | tanstack | tabs transforms | 3154 | 1214 | 1075 |
 | markdown | marked | 41415 | 12548 | 11509 |
 | markdown | markdown-it | 148242 | 52655 | 44023 |
@@ -22,12 +22,12 @@ Bundles are ESM, browser-targeted, minified with esbuild, then gzip and brotli c
 | markdown | commonmark | 159687 | 48084 | 39793 |
 | markdown | markdown-wasm browser js+wasm | 66387 | 31275 | 26431 |
 | markdown | unified remark+rehype | 119588 | 36843 | 32686 |
-| tanstack-public | . | 18076 | 7348 | 6734 |
-| tanstack-public | ./html | 18037 | 7332 | 6737 |
-| tanstack-public | ./html/streaming | 19612 | 7875 | 7236 |
-| tanstack-public | ./parser | 12759 | 5451 | 5011 |
-| tanstack-public | ./react | 18072 | 7294 | 6681 |
-| tanstack-public | ./octane | 18012 | 7260 | 6651 |
+| tanstack-public | . | 18118 | 7376 | 6770 |
+| tanstack-public | ./html | 18079 | 7361 | 6752 |
+| tanstack-public | ./html/streaming | 19654 | 7901 | 7286 |
+| tanstack-public | ./parser | 12801 | 5477 | 5033 |
+| tanstack-public | ./react | 18114 | 7324 | 6708 |
+| tanstack-public | ./octane | 18054 | 7289 | 6679 |
 | tanstack-public | ./extensions/callouts | 592 | 425 | 356 |
 | tanstack-public | ./extensions/comment-components | 1073 | 647 | 542 |
 | tanstack-public | ./extensions/docs | 6360 | 2383 | 2155 |

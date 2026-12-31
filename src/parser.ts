@@ -381,6 +381,7 @@ function extractDefinitions(lines: string[], allowHtml?: boolean) {
   const remaining: string[] = []
   let activeFence = ''
   let html: RegExpExecArray | null | undefined
+  let rootHtml = false
   let index = 0
 
   while (index < lines.length) {
@@ -388,15 +389,20 @@ function extractDefinitions(lines: string[], allowHtml?: boolean) {
     const previous = lines[index - 1] ?? ''
     // A root raw HTML block ends like parseHtmlBlock. Its lines open no fence and hold no definitions.
     // Only an unindented opener after a blank line or comment is sure to be a root block.
+    // An indented comment may sit in a list item, so it only stops tags inside it from opening blocks.
     const commentEnd = html?.[1] && previous.includes('-->')
     if (commentEnd || (html && !html[1] && isBlank(line))) html = null
-    if (allowHtml && !activeFence && !html && line[0] === '<' && (commentEnd || isBlank(previous)) &&
-      !looksLikeTableHeader(line, lines[index + 1] ?? '')) html = htmlStart.exec(line)
-    const fence = !html && (!activeFence || line.includes(activeFence)) && fenceStart.exec(line)
+    const start = allowHtml && !activeFence && !html && (commentEnd || isBlank(previous)) && htmlStart.exec(line)
+    if (start && (line[0] !== '<' ? start[1] : !looksLikeTableHeader(line, lines[index + 1] ?? ''))) {
+      html = start
+      rootHtml = line[0] === '<'
+    }
+    const inHtml = html && rootHtml
+    const fence = !inHtml && (!activeFence || line.includes(activeFence)) && fenceStart.exec(line)
     if (fence) {
       if (!activeFence) activeFence = fence[2]!
       else if (fence[2]!.startsWith(activeFence) && isBlank(fence[3]!)) activeFence = ''
-    } else if (!activeFence && !html) {
+    } else if (!activeFence && !inHtml) {
       const footnote = line.match(/^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/)
       if (footnote) {
         const label = footnote[1]!
