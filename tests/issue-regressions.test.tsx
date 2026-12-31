@@ -276,6 +276,7 @@ describe('definitions inside a fence opened on a list marker line (#60)', () => 
     ['- ```\n  x\n  ```\n\nsee [r]\n\n[r]: /u', `<ul>\n<li>${code('x')}</li>\n</ul>\n<p>see <a href="/u">r</a></p>`],
     ['10. ```\n    x\n    ```\n\n[r]\n\n[r]: /u', `<ol start="10">\n<li>${code('x')}</li>\n</ol>\n<p><a href="/u">r</a></p>`],
     ['- ```\n  x\n\nsee [r]\n\n[r]: /u', `<ul>\n<li>${code('x')}</li>\n</ul>\n<p>see <a href="/u">r</a></p>`],
+    ['1. ```\n   x\n   ```\n   text\n2. ```\n   [a]: /u\n   ```\n\n[a]', `<ol>\n<li>${code('x')}text</li>\n<li>${code('[a]: /u')}</li>\n</ol>\n<p>[a]</p>`],
     // `2.` cannot start a list inside a paragraph, so no fence opens and the definitions stay.
     ['text\n2. ```\n   [a]: /u\n\n[a]', '<p>text\n2. ```</p>\n<p><a href="/u">a</a></p>'],
     ['text\n2. ```\n   x\n\n   [a]: /u\n\n[a]', '<p>text\n2. ```\nx</p>\n<p><a href="/u">a</a></p>'],

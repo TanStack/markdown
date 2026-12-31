@@ -380,7 +380,7 @@ function extractDefinitions(lines: string[]) {
   let activeFence = ''
   let fenceWidth = 0
   const lastListItems: Array<[number, boolean] | undefined> = []
-  const codeLines: string[] = []
+  const codeIndents: number[] = []
   let index = 0
 
   while (index < lines.length) {
@@ -388,21 +388,23 @@ function extractDefinitions(lines: string[]) {
     // A fence opened in a list item ends with its item.
     if (fenceWidth && line.slice(0, fenceWidth).trim()) activeFence = '', fenceWidth = 0
     const inFence = activeFence
+    if (inFence) codeIndents[index] = fenceWidth || -1
     const body = fenceWidth ? line.slice(fenceWidth) : line
     const fence = (!activeFence || body.includes(activeFence)) && definitionFence.exec(body)
     if (fence) {
       const [, indent, markers, delimiter, info] = fence
       if (!activeFence) {
-        if (!markers || opensListItem(lines, index, lastListItems, codeLines)) {
+        if (!markers || opensListItem(lines, index, lastListItems, codeIndents)) {
           activeFence = delimiter!
           if (markers) fenceWidth = indent!.length + markers.length
+          else codeIndents[index] = -1
         }
       } else if (!markers && delimiter!.startsWith(activeFence) && isBlank(info!)) {
         activeFence = ''
         fenceWidth = 0
       }
     }
-    if (!(codeLines[index] = inFence || activeFence) && !fence) {
+    if (!inFence && !fence) {
       const footnote = line.match(/^ {0,3}\[\^([^\]\n]+)\]:[ \t]*(.*)$/)
       if (footnote) {
         const label = footnote[1]!
@@ -445,7 +447,7 @@ function opensListItem(
   lines: string[],
   index: number,
   lastItems: Array<[number, boolean] | undefined>,
-  codeLines: string[],
+  codeIndents: number[],
 ): boolean {
   const item = listMarker(lines[index]!)!
   const last = lastItems[item.indent]
@@ -457,9 +459,11 @@ function opensListItem(
       opens = last[1]
       break
     }
-    // A blank line, a code block or an unindented heading ends the paragraph, so the
-    // next list can start at any number. Indented headings stay inside the item above.
-    if (codeLines[line] || isBlank(above) || (above[0] === '#' && headingStart.test(above))) {
+    // Skip code within a preceding item. Its opening marker still counts as a sibling.
+    const codeIndent = codeIndents[line]
+    if (codeIndent && codeIndent > item.indent) continue
+    // An outer fence, blank line or unindented heading can end the paragraph.
+    if (codeIndent || isBlank(above) || (above[0] === '#' && headingStart.test(above))) {
       opens = line === previousItem - 1
       break
     }
