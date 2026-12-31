@@ -22,6 +22,7 @@ interface BlockParseBudget {
 
 const maxBlockDepth = 64
 const fenceStart = /^( {0,3})(`{3,}|~{3,})(.*)$/
+const htmlStart = /^ {0,3}<(?:[A-Za-z]|(!--)|\/[A-Za-z])/
 
 export function parseMarkdown(markdown: string, options: ParseOptions = {}): MarkdownDocument {
   let lines = normalizeInput(markdown).split('\n')
@@ -35,7 +36,12 @@ export function parseMarkdown(markdown: string, options: ParseOptions = {}): Mar
     }
   }
 
-  const { lines: content, references, footnotes } = extractDefinitions(lines)
+  const { lines: content, references, footnotes } = collectDefinitions(
+    lines,
+    // Block extensions may claim HTML-looking lines, so only track raw HTML without them.
+    options.allowHtml && markdown.includes('<') && markdown.includes(']:') &&
+      !options.extensions?.some(extension => extension.parseBlock),
+  )
   const footnoteOrder: string[] = []
   const footnoteCounts: Record<string, number> = Object.create(null)
   const hasReferences = Object.keys(references).length
@@ -68,6 +74,7 @@ function createBlockParser(
   options: ParseOptions,
   slugger: Slugger,
   budget: BlockParseBudget = { depth: 0 },
+  recordHtmlFence?: (start: number, end: number) => void,
 ) {
   let cursor = 0
   let looseBlocks = false
@@ -117,7 +124,7 @@ function createBlockParser(
   }
 
   function createNestedParser(lines: string[]) {
-    return createBlockParser(lines, options, slugger, budget)
+    return recordHtmlFence ? { parse: () => [], loose: false } : createBlockParser(lines, options, slugger, budget)
   }
 
   function parseExtensionBlock(): BlockNode | undefined {
@@ -176,8 +183,8 @@ function createBlockParser(
     const depth = match[1]!.length as HeadingNode['depth']
     const rawValue = match[2] ?? ''
     const value = rawValue.replace(/(?:^|[ \t]+)#+[ \t]*$/, '').trim()
-    const children = parseInline(value, options)
-    const id = createHeadingId(children)
+    const children = recordHtmlFence ? [] : parseInline(value, options)
+    const id = recordHtmlFence ? undefined : createHeadingId(children)
     cursor++
 
     return { type: 'heading', depth, ...(id && { id }), children }
@@ -291,21 +298,21 @@ function createBlockParser(
       const line = current()
       if (isBlank(line) || isBlockStart(line, next())) break
       const values = splitTableRow(line)
-      rows.push(Array.from({ length: columns }, (_, index) => cell(values[index] ?? '', options)))
+      if (!recordHtmlFence) rows.push(Array.from({ length: columns }, (_, index) => cell(values[index] ?? '', options)))
       cursor++
     }
 
     return {
       type: 'table',
       align,
-      header: headerCells.map(value => cell(value, options)),
+      header: recordHtmlFence ? [] : headerCells.map(value => cell(value, options)),
       rows,
     }
   }
 
   function parseHtmlBlock(): BlockNode | undefined {
     if (!options.allowHtml) return
-    const startTag = /^ {0,3}<(?:[A-Za-z]|(!--)|\/[A-Za-z])/.exec(current())
+    const startTag = htmlStart.exec(current())
     if (!startTag) return
 
     const start = cursor
@@ -315,7 +322,10 @@ function createBlockParser(
       while (cursor < inputLines.length && !isBlank(current())) cursor++
     }
 
-    return { type: 'html', value: inputLines.slice(start, cursor).join('\n') }
+    if (recordHtmlFence && inputLines.slice(start + 1, cursor).some(line => fenceStart.test(line))) {
+      recordHtmlFence(start, cursor)
+    }
+    return { type: 'html', value: recordHtmlFence ? '' : inputLines.slice(start, cursor).join('\n') }
   }
 
   function parseParagraph(): BlockNode {
@@ -331,7 +341,7 @@ function createBlockParser(
 
     return {
       type: 'paragraph',
-      children: parseInline(lines.join('\n').trimEnd(), options),
+      children: recordHtmlFence ? [] : parseInline(lines.join('\n').trimEnd(), options),
     }
   }
 
@@ -369,7 +379,28 @@ function parseCodeInfo(info: string): Omit<CodeBlockNode, 'type' | 'value'> {
   }
 }
 
-function extractDefinitions(lines: string[]) {
+function collectDefinitions(lines: string[], allowHtml?: boolean) {
+  if (!allowHtml) {
+    return extractDefinitions(lines)
+  }
+
+  // Definition lines can change block boundaries. Find HTML ranges in the same
+  // filtered input the block parser would normally receive.
+  const sourceIndices: number[] = []
+  let definitionInFence = false
+  const initial = extractDefinitions(lines, undefined, (index, fence) => {
+    sourceIndices.push(index)
+    definitionInFence ||= !!fence && lines[index]!.includes(']:')
+  })
+  if (!definitionInFence) return initial
+  const htmlEnds: number[] = []
+  createBlockParser(initial.lines, { allowHtml: true }, createSlugger(), undefined, (start, end) => {
+    htmlEnds[sourceIndices[start]!] = sourceIndices[end - 1]! + 1
+  }).parse()
+  return htmlEnds.length ? extractDefinitions(lines, htmlEnds) : initial
+}
+
+function extractDefinitions(lines: string[], htmlEnds?: number[], onContentLine?: (index: number, fence: string) => void) {
   const references: NonNullable<ParseOptions['references']> = Object.create(null)
   const footnotes: NonNullable<ParseOptions['footnotes']> = Object.create(null)
   const footnoteIds = createSlugger(footnoteId)
@@ -378,6 +409,11 @@ function extractDefinitions(lines: string[]) {
   let index = 0
 
   while (index < lines.length) {
+    const end = !activeFence ? htmlEnds?.[index] : undefined
+    if (end !== undefined) {
+      while (index < end) remaining.push(lines[index++]!)
+      continue
+    }
     const line = lines[index]!
     const fence = (!activeFence || line.includes(activeFence)) && fenceStart.exec(line)
     if (fence) {
@@ -413,6 +449,7 @@ function extractDefinitions(lines: string[]) {
       }
     }
 
+    onContentLine?.(index, activeFence)
     remaining.push(line)
     index++
   }
