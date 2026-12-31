@@ -21,7 +21,7 @@ interface BlockParseBudget {
 }
 
 const maxBlockDepth = 64
-const blockStart = /^ {0,3}(?:`{3,}|~{3,}|#{1,6}(?:\s|$)|([-*_])(?:\s*\1){2,}\s*$|>)/
+const blockStart = /^ {0,3}(?:`{3,}|~{3,}|#{1,6}(?:[ \t]|$)|([-*_])(?:\s*\1){2,}\s*$|>)/
 const fenceStart = /^( {0,3})(`{3,}|~{3,})(.*)$/
 // Also sees a fence that opens after list markers, so definitions skip its code.
 const definitionFence = /^( {0,3})((?:(?:[-+*]|\d{1,9}[.)]) {1,4})*)(`{3,}|~{3,})(.*)$/
@@ -388,7 +388,7 @@ function extractDefinitions(lines: string[]) {
     // A fence opened in a list item ends with its item.
     if (fenceWidth && !isBlank(line.slice(0, fenceWidth))) activeFence = '', fenceWidth = 0
     if (fenceWidth) codeIndents[index] = fenceWidth
-    const body = fenceWidth ? line.slice(fenceWidth) : line
+    const body = line.slice(fenceWidth)
     const fence = (!activeFence || body.includes(activeFence)) && definitionFence.exec(body)
     if (fence) {
       const [, indent, markers, delimiter, info] = fence
@@ -460,12 +460,14 @@ function opensListItem(
       break
     }
     // Skip code within a preceding item. Its opening marker still counts as a sibling.
-    if ((codeIndents[line] ?? 0) > item.indent) continue
+    if (codeIndents[line]! > item.indent) continue
     // A block at the list marker indent or farther left ends the preceding list.
     if (codeIndents[line] || isBlank(above) || (blockStart.test(above) && leadingSpaces(above) <= item.indent)) {
       opens = line === previousItem - 1
       break
     }
+    // A table above ends the list, and the table takes this line as a row.
+    if (looksLikeTableHeader(lines[line - 1] ?? '', above)) break
     const sibling = listMarker(above)
     if (sibling?.indent === item.indent) {
       opens = !sibling.ordered || sibling.number === 1

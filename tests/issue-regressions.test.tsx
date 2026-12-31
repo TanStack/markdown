@@ -289,6 +289,12 @@ describe('definitions inside a fence opened on a list marker line (#60)', () => 
     ['- ```\n  x\n[a]: /u\n\n[a]', `<ul>\n<li>${code('x')}</li>\n</ul>\n<p><a href="/u">a</a></p>`],
     ['- a\n2. ```\n   [a]: /u\n   ```\n\n[a]', `<ul>\n<li>a</li>\n</ul>\n<ol start="2">\n<li>${code('[a]: /u')}</li>\n</ol>\n<p>[a]</p>`],
     ['```\n1. a\n```\ntext\n2. ```\n   [a]: /u\n\n[a]', `${code('1. a')}\n<p>text\n2. \`\`\`</p>\n<p><a href="/u">a</a></p>`],
+    // `#` followed by a non-breaking space is paragraph text, as in parseHeading.
+    ['#\u00a0h\n2. ```\n   [a]: /u\n\n[a]', '<p>#\u00a0h\n2. ```</p>\n<p><a href="/u">a</a></p>'],
+    ['a\n#\u00a0h\nb', '<p>a\n#\u00a0h\nb</p>'],
+    // A table ends the list above and takes the `2.` line as a row.
+    ['1. a\nh | h\n- | -\n2. ```\n   [a]: /u\n[a]', '<ol>\n<li>a</li>\n</ol>\n<table><thead><tr><th>h</th><th>h</th></tr></thead><tbody><tr><td>2. ```</td><td></td></tr><tr><td><a href="/u">a</a></td><td></td></tr></tbody></table>'],
+    ['1. a\nh | h\n| - | - |\n2. ```\n   [a]: /u\n[a]', '<ol>\n<li>a</li>\n</ol>\n<table><thead><tr><th>h</th><th>h</th></tr></thead><tbody><tr><td>2. ```</td><td></td></tr><tr><td><a href="/u">a</a></td><td></td></tr></tbody></table>'],
   ])('keeps %j', (source, expected) => {
     expect(renderAll(source)).toBe(expected)
   })
