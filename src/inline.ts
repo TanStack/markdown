@@ -391,7 +391,7 @@ function findDelimiter(
         let start = index
         let end = -1
         let nestedLink = false
-        if (marker === '<' && codeSpans.allowHtml) {
+        if (marker === '<' && codeSpans.allowHtml && !range?.[4]) {
           end = findInlineHtmlEnd(value, index, codeSpans)
         } else if (marker === '[' || (marker === '!' && value[index + 1] === '[')) {
           const image = marker === '!'

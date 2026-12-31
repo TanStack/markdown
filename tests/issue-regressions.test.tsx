@@ -382,3 +382,8 @@ it.each([
 ])('does not probe footnotes inside image labels for %j', (source) => {
   expect(renderHtml(source)).toContain('](q`r) t</em> s`](u)')
 })
+
+it('keeps emphasis closers visible when an image label contains an HTML-like tag', () => {
+  const source = '*a ![b <i x="`"> c` d* e`f](u)'
+  expect(renderHtml(source, { allowHtml: true })).toBe('<p><em>a ![b <i x="`"> c` d</em> e`f](u)</p>')
+})
