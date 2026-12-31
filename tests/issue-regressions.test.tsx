@@ -305,6 +305,12 @@ describe('definitions inside a fence opened on a list marker line (#60)', () => 
     expect(html).toContain('<p>[a]</p>')
   })
 
+  it('keeps definitions in a fence after a table inside the item above', () => {
+    const html = renderHtml('1. a\n   h | h\n   - | -\n2. ```\n   [a]: /u\n   [^1]: n\n   ```\n[a]')
+    expect(html).toContain(code('[a]: /u\n[^1]: n'))
+    expect(html).not.toContain('href')
+  })
+
   it('stays linear when bullets and ordered fences alternate', () => {
     const source = '1. a\n' + '2. ```\n- ```\n'.repeat(20_000) + '\n[a]: /u\n\n[a]'
     const start = performance.now()

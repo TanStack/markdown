@@ -467,7 +467,7 @@ function opensListItem(
       break
     }
     // A table above ends the list, and the table takes this line as a row.
-    if (looksLikeTableHeader(lines[line - 1] ?? '', above)) break
+    if (leadingSpaces(above) <= item.indent && looksLikeTableHeader(lines[line - 1] ?? '', above)) break
     const sibling = listMarker(above)
     if (sibling?.indent === item.indent) {
       opens = !sibling.ordered || sibling.number === 1
