@@ -12,6 +12,7 @@ import { Markdown as ReactMarkdown } from '../src/react.js'
 import { Markdown as OctaneMarkdown } from '../src/octane.js'
 import type { CodeHighlighter, InlineComponentNode, InlineNode, MarkdownDocument, MarkdownExtension, RenderOptions } from '../src/types.js'
 import { headingCollectionExtension } from '../src/extensions/headings.js'
+import { commentComponentsExtension } from '../src/extensions/comment-components.js'
 import { normalizeStaticMarkup } from './helpers/normalize-html.js'
 
 function renderAll(source: string | MarkdownDocument, options: RenderOptions = {}) {
@@ -288,6 +289,38 @@ describe('definitions after fence-like lines in raw HTML blocks', () => {
     const html = renderHtml('<div>\n```\n[a]: /inside\n[^n]: literal\n</div>\n\n[a] [^n]', { allowHtml: true })
     expect(html).toContain('[a]: /inside\n[^n]: literal')
     expect(html).toContain('<p>[a] [^n]</p>')
+  })
+  it('only tracks unindented root HTML blocks', () => {
+    expect(renderHtml('- item\n\n  <div></div>\n[a]: /u\n\n[a]', { allowHtml: true })).toContain('<a href="/u">a</a>')
+    expect(renderHtml('- item\n\n  <!-- x\n[a]: /u\n\n[a]', { allowHtml: true })).toContain('<a href="/u">a</a>')
+    expect(renderHtml('- item\n\n  <div></div>\n```\n[a]: /u\n```\n\n[a]', { allowHtml: true })).toContain('[a]: /u</code>')
+    expect(renderHtml('<b>x</b> | y\n--- | ---\n```\n\n[a]: /u\n```\n\n[a]', { allowHtml: true })).toContain('[a]: /u</code>')
+  })
+  it('leaves HTML-looking lines to block extensions', () => {
+    const panel: MarkdownExtension = {
+      name: 'panel',
+      parseBlock(context) {
+        if (context.lines[context.index] !== '<!-- panel -->') return
+        const end = context.lines.indexOf('<!-- /panel -->', context.index + 1)
+        if (end < 0) return
+        context.consume(end - context.index + 1)
+        return { type: 'component', name: 'panel', attributes: {}, children: context.parseBlocks(context.lines.slice(context.index + 1, end).join('\n')) }
+      },
+    }
+    const single: MarkdownExtension = {
+      name: 'single',
+      parseBlock(context) {
+        if (context.lines[context.index] !== '<div></div>') return
+        context.consume(1)
+        return { type: 'component', name: 'single', attributes: {}, children: [] }
+      },
+    }
+    const link = '<a href="/u">a</a>'
+    expect(renderHtml('<!-- ::start:panel -->\n<div></div>\n<!-- ::end:panel -->\n[a]: /u\n\n[a]', { allowHtml: true, extensions: [commentComponentsExtension()] })).toContain(link)
+    expect(renderHtml('# Heading\n<!-- ::start:panel -->\n\n<div></div>\n<!-- ::end:panel -->\n[a]: /u\n\n[a]', { allowHtml: true, extensions: [commentComponentsExtension()] })).toContain(link)
+    expect(renderHtml('<!-- panel -->\n<div></div>\n<!-- /panel -->\n[a]: /u\n\n[a]', { allowHtml: true, extensions: [panel] })).toContain(link)
+    expect(renderHtml('<div></div>\n[a]: /u\n\n[a]', { allowHtml: true, extensions: [single] })).toContain(link)
+    expect(renderHtml('<div></div>\n```\n[a]: /u\n```\n\n[a]', { allowHtml: true, extensions: [single] })).toContain('[a]: /u</code>')
   })
   it('keeps raw HTML handling off when HTML is not allowed', () => {
     expect(renderHtml('<div>\n```\n\n[a]: /u\n\n[a]')).toContain('[a]: /u')

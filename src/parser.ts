@@ -36,7 +36,11 @@ export function parseMarkdown(markdown: string, options: ParseOptions = {}): Mar
     }
   }
 
-  const { lines: content, references, footnotes } = extractDefinitions(lines, options.allowHtml)
+  const { lines: content, references, footnotes } = extractDefinitions(
+    lines,
+    // Block extensions may claim HTML-looking lines, so only track raw HTML without them.
+    options.allowHtml && !options.extensions?.some(extension => extension.parseBlock),
+  )
   const footnoteOrder: string[] = []
   const footnoteCounts: Record<string, number> = Object.create(null)
   const hasReferences = Object.keys(references).length
@@ -382,10 +386,12 @@ function extractDefinitions(lines: string[], allowHtml?: boolean) {
   while (index < lines.length) {
     const line = lines[index]!
     const previous = lines[index - 1] ?? ''
-    // A raw HTML block ends like parseHtmlBlock. Its lines open no fence and hold no definitions.
+    // A root raw HTML block ends like parseHtmlBlock. Its lines open no fence and hold no definitions.
+    // Only an unindented opener after a blank line or comment is sure to be a root block.
     const commentEnd = html?.[1] && previous.includes('-->')
     if (commentEnd || (html && !html[1] && isBlank(line))) html = null
-    if (allowHtml && !activeFence && !html && (commentEnd || isBlank(previous))) html = htmlStart.exec(line)
+    if (allowHtml && !activeFence && !html && line[0] === '<' && (commentEnd || isBlank(previous)) &&
+      !looksLikeTableHeader(line, lines[index + 1] ?? '')) html = htmlStart.exec(line)
     const fence = !html && (!activeFence || line.includes(activeFence)) && fenceStart.exec(line)
     if (fence) {
       if (!activeFence) activeFence = fence[2]!
