@@ -21,16 +21,16 @@ describe('bundle budgets', () => {
 
     // Node 24 ceilings include the bounded Unicode blockquote fix.
     // Separately imported extension ceilings are unchanged.
-    // Core ceilings include up to 131 B gzip for skipping fence-like lines in root raw HTML blocks.
+    // Core ceilings include up to 134 B gzip for skipping fence-like lines in root raw HTML blocks.
     for (const [result, min, gzip, brotli] of [
-      [parser, 12668, 5392, 4949],
-      [html, 17889, 7264, 6670],
-      [react, 17914, 7210, 6611],
-      [octane, 17851, 7178, 6585],
-      [pluggable, 17925, 7285, 6694],
+      [parser, 12671, 5395, 4950],
+      [html, 17892, 7267, 6670],
+      [react, 17917, 7213, 6615],
+      [octane, 17854, 7181, 6588],
+      [pluggable, 17928, 7288, 6694],
       [streaming, 699, 311, 253],
       [callouts, 506, 329, 274],
-      [reactStreaming, 18606, 7394, 6773],
+      [reactStreaming, 18609, 7397, 6808],
       [docs, 6423, 2288, 2070],
       [tabs, 3290, 1214, 1075],
     ] as const) {
@@ -43,12 +43,12 @@ describe('bundle budgets', () => {
 
   it('also protects the complete namespace of every public entry point', async () => {
     const budgets: Record<string, number[]> = {
-      '.': [18118, 7376, 6770],
-      './html': [18079, 7361, 6752],
-      './html/streaming': [19654, 7901, 7286],
-      './parser': [12801, 5477, 5033],
-      './react': [18114, 7324, 6708],
-      './octane': [18054, 7289, 6679],
+      '.': [18121, 7380, 6770],
+      './html': [18082, 7364, 6758],
+      './html/streaming': [19657, 7903, 7286],
+      './parser': [12804, 5481, 5035],
+      './react': [18117, 7327, 6712],
+      './octane': [18057, 7293, 6681],
       './extensions/autolinks': [994, 630, 564],
       './extensions/callouts': [660, 425, 356],
       './extensions/comment-components': [1073, 647, 542],

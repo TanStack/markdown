@@ -296,6 +296,7 @@ describe('definitions after fence-like lines in raw HTML blocks', () => {
     expect(renderHtml('- item\n\n  <div></div>\n```\n[a]: /u\n```\n\n[a]', { allowHtml: true })).toContain('[a]: /u</code>')
     expect(renderHtml(' <!--\n\n<div>\n-->\n[a]: /u\n\n[a]', { allowHtml: true })).toContain('<a href="/u">a</a>')
     expect(renderHtml('- item\n\n  <!--\n\n<div>\n-->\n[a]: /u\n\n[a]', { allowHtml: true })).toContain('<a href="/u">a</a>')
+    expect(renderHtml('- item\n\n  <!-- x -->\n<div>\n```\n\n[a]: /u\n```\n\n[a]', { allowHtml: true })).toContain('[a]: /u</code>')
     expect(renderHtml('<b>x</b> | y\n--- | ---\n```\n\n[a]: /u\n```\n\n[a]', { allowHtml: true })).toContain('[a]: /u</code>')
   })
   it('leaves HTML-looking lines to block extensions', () => {

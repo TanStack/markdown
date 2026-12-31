@@ -392,7 +392,7 @@ function extractDefinitions(lines: string[], allowHtml?: boolean) {
     // An indented comment may sit in a list item, so it only stops tags inside it from opening blocks.
     const commentEnd = html?.[1] && previous.includes('-->')
     if (commentEnd || (html && !html[1] && isBlank(line))) html = null
-    const start = allowHtml && !activeFence && !html && (commentEnd || isBlank(previous)) && htmlStart.exec(line)
+    const start = allowHtml && !activeFence && !html && ((commentEnd && rootHtml) || isBlank(previous)) && htmlStart.exec(line)
     if (start && (line[0] !== '<' ? start[1] : !looksLikeTableHeader(line, lines[index + 1] ?? ''))) {
       html = start
       rootHtml = line[0] === '<'
