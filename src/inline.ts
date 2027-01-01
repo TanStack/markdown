@@ -372,9 +372,6 @@ function findDelimiter(
   } else if (char === '*' && (/\s/.test(value[start]!)
     // An opener after a letter or digit cannot precede a code span.
     || (codeSpans && value[start] === '`' && !canUseUnderscore('`', value[start - length - 1])))) return -1
-  // Start and resume index of a run a recursive match partly consumed.
-  let runStart = -1
-  let resume = -1
   // Scan the label for an emphasis closer, including when a nested link would
   // reject the outer link. A backtick in the suffix is not a code-span opener.
   for (let index = start; index < value.length; index++) {
@@ -437,9 +434,7 @@ function findDelimiter(
       if (size > 1 && length === 1) {
         const close = findDelimiter(value, index + size, char, size, budget, codeSpans, range)
         if (close > index + size) {
-          runStart = close
-          resume = close + size
-          index = resume - 1
+          index = close + size - 1
           range = closerRange
           continue
         }
@@ -447,7 +442,8 @@ function findDelimiter(
       // After punctuation, a closer obeys the rule of 3. After a code span it
       // must also be right-flanking, so it cannot be followed by a letter or digit.
       // The rule of 3 uses the whole run, including what a recursive match consumed.
-      const from = index === resume ? runStart : index
+      let from = index
+      while (value[from - 1] === char) from--
       const outside = value[from - 1]
       if (char === '*' && (size < 4 || length === 1) && (/\s/.test(before) || (codeSpans && canUseUnderscore(value[index + size], outside)
         && (canUseUnderscore(outside, value[index + size]) ? length % 3 + (size + index - from) % 3 == 3 : outside === '`')))) {
