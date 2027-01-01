@@ -404,6 +404,14 @@ it.each([
   ['*a `x`* b', '<p><em>a <code>x</code></em> b</p>'],
   ['*a `x`*', '<p><em>a <code>x</code></em></p>'],
   ['*a (_****[![``***` b* `z`', '<p><em>a (_</em><em><strong>[![``</strong></em><code>b*</code>z`</p>'],
+  ['*a **x****! `z`', '<p><em>a <strong>x</strong></em>*! <code>z</code></p>'],
 ])('keeps literal delimiters that cannot close after punctuation for %j', (source, expected) => {
+  expect(renderAll(source)).toBe(expected)
+})
+
+it.each([
+  ['a*`**`**', '<p>a*<code>**</code>**</p>'],
+  ['*a `*` b*', '<p><em>a <code>*</code> b</em></p>'],
+])('keeps asterisks that cannot open before a code span literal for %j', (source, expected) => {
   expect(renderAll(source)).toBe(expected)
 })
