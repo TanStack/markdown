@@ -396,3 +396,14 @@ it.each([
 ])('keeps link ranges in step with nested delimiter matches for %j', (source, expected) => {
   expect(renderAll(source)).toBe(expected)
 })
+
+it.each([
+  ['*a `**`**b*', '<p><em>a <code>**</code>**b</em></p>'],
+  ['*a `uu**u`**)![ u b* `z`', '<p><em>a <code>uu**u</code>**)![ u b</em> <code>z</code></p>'],
+  ['*a _**_)`) b** `z`', '<p>*a <em>**</em>)<code>) b** </code>z`</p>'],
+  ['*a `x`* b', '<p><em>a <code>x</code></em> b</p>'],
+  ['*a `x`*', '<p><em>a <code>x</code></em></p>'],
+  ['*a (_****[![``***` b* `z`', '<p><em>a (_</em><em><strong>[![``</strong></em><code>b*</code>z`</p>'],
+])('keeps literal delimiters that cannot close after punctuation for %j', (source, expected) => {
+  expect(renderAll(source)).toBe(expected)
+})

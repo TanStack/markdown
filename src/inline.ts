@@ -437,7 +437,10 @@ function findDelimiter(
           continue
         }
       }
-      if (char === '*' && (size < 4 || length === 1) && /\s/.test(before)) {
+      // After punctuation, a closer obeys the rule of 3. After a code span it
+      // must also be right-flanking, so it cannot be followed by a letter or digit.
+      if (char === '*' && (size < 4 || length === 1) && (/\s/.test(before) || (codeSpans && canUseUnderscore(value[index + size], before)
+        && (canUseUnderscore(before, value[index + size]) ? length % 3 + size % 3 == 3 : before === '`')))) {
         index += size - 1
         continue
       }
