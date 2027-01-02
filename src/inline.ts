@@ -445,7 +445,11 @@ function findDelimiter(
       let from = index
       while (value[from - 1] === char) from--
       const outside = value[from - 1]
-      if (char === '*' && (size < 4 || length === 1) && (/\s/.test(before) || (codeSpans && canUseUnderscore(value[index + size], outside)
+      // An escaped asterisk just before the run is literal, not a delimiter.
+      let escape = from
+      while (value[--escape] === '\\') {}
+      if (char === '*' && (size < 4 || length === 1) && (/\s/.test(before) || (codeSpans && (from - escape) % 2
+        && canUseUnderscore(value[index + size], outside)
         && (canUseUnderscore(outside, value[index + size]) ? length % 3 + (size + index - from) % 3 == 3 : outside === '`')))) {
         index += size - 1
         continue

@@ -415,3 +415,14 @@ it.each([
 ])('keeps asterisks that cannot open before a code span literal for %j', (source, expected) => {
   expect(renderAll(source)).toBe(expected)
 })
+
+it.each([
+  ['**\\****! `z`', '<strong>*</strong>*!'],
+  ['*a \\**! `z`', '<em>a *</em>!'],
+  ['**a\\****! `z`', '<strong>a*</strong>*!'],
+  ['*a\\***! `z`', '<em>a*</em>*!'],
+  ['**a\\\\****! `z`', '<strong>a\\</strong>**!'],
+  ['*a\\\\\\***! `z`', '<em>a\\*</em>*!'],
+])('does not count an escaped asterisk in the closing run for %j', (source, expected) => {
+  expect(renderAll(source)).toBe(`<p>${expected} <code>z</code></p>`)
+})
