@@ -21,8 +21,11 @@ function hasLink(node: InlineNode): boolean {
   return node.type === 'link' || ('children' in node && node.children.some(hasLink))
 }
 
-interface InlineParseBudget {
+interface ScanBudget {
   scans: number
+}
+
+interface InlineParseBudget extends ScanBudget {
   depth: number
   links: number
   parsers: InlineParser[]
@@ -50,6 +53,10 @@ function parseInlineRaw(
   let index = 0
   let text = ''
   let done = ''
+  // Keep speculative link and tag scans from consuming the parser budget.
+  // An extension may consume the start of a code span. Keep the original
+  // delimiter search when its callbacks could affect the result.
+  const codeSpans: CodeSpanLookahead | undefined = !parsers.length && value.includes('`') ? { ...options, scans: budget.scans, ticks: { scans: budget.scans } } : undefined
 
   const pushText = () => {
     if (done || text) {
@@ -64,7 +71,7 @@ function parseInlineRaw(
 
     if (char === '`') {
       const tickCount = countRun(value, index, '`')
-      const close = findClosingRun(value, index + tickCount, '`', tickCount, budget)
+      const close = findClosingRun(value, index + tickCount, tickCount, budget)
       if (close !== -1) {
         pushText()
         nodes.push({
@@ -157,7 +164,7 @@ function parseInlineRaw(
       let close = -1
       if (budget.scans > 0 && size > 2) {
         if (char === '*' && !/\s/.test(value[index + size]!)) {
-          close = findDelimiter(value, index + 3, char, 3, budget)
+          close = findDelimiter(value, index + 3, char, 3, budget, codeSpans)
           size = 2
         }
         if (char === '_') size = 2
@@ -167,7 +174,7 @@ function parseInlineRaw(
         size = 1
         close += 2
       } else if (size <= 2 && (char !== '_' || canUseUnderscore(value[index + size], value[index - 1]))) {
-        close = findDelimiter(value, index + size, char, size, budget)
+        close = findDelimiter(value, index + size, char, size, budget, codeSpans)
       }
       if (close !== -1) {
         pushText()
@@ -184,8 +191,8 @@ function parseInlineRaw(
     }
 
     if (char === '<' && options.allowHtml) {
-      const close = findCharacter(value, index + 1, '>', budget)
-      if (close !== -1 && isInlineHtml(value.slice(index, close + 1))) {
+      const close = findInlineHtmlEnd(value, index, budget)
+      if (close !== -1) {
         pushText()
         nodes.push({ type: 'inlineHtml', value: value.slice(index, close + 1) })
         index = close + 1
@@ -234,7 +241,7 @@ interface ParsedLink {
   end: number
 }
 
-function parseFootnoteReference(value: string, open: number, options: ParseOptions, budget: InlineParseBudget): ParsedFootnoteReference | undefined {
+function parseFootnoteReference(value: string, open: number, options: ParseOptions, budget: ScanBudget): ParsedFootnoteReference | undefined {
   const close = findCharacter(value, open + 2, ']', budget)
   if (close === -1) return undefined
 
@@ -260,7 +267,7 @@ function parseFootnoteReference(value: string, open: number, options: ParseOptio
   }
 }
 
-function parseLinkish(value: string, open: number, options: ParseOptions, budget: InlineParseBudget): ParsedLink | undefined {
+function parseLinkish(value: string, open: number, options: ParseOptions, budget: ScanBudget): ParsedLink | undefined {
   const closeBracket = findBalanced(value, open, '[', ']', budget)
   if (closeBracket === -1) return undefined
 
@@ -295,11 +302,16 @@ function parseLinkish(value: string, open: number, options: ParseOptions, budget
   return undefined
 }
 
+function findInlineHtmlEnd(value: string, start: number, budget: ScanBudget): number {
+  const end = findCharacter(value, start + 1, '>', budget)
+  return end !== -1 && isInlineHtml(value.slice(start, end + 1)) ? end : -1
+}
+
 function isInlineHtml(value: string): boolean {
   return /^<(?:!--(?:[\s\S]*--|-?)|\?[\s\S]*\?|![A-Z][\s\S]*|!\[CDATA\[[\s\S]*\]\]|\/[A-Za-z][\w:-]*\s*|[A-Za-z][\w:-]*(?:\s+[A-Za-z_:][\w:.-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?)>$/.test(value)
 }
 
-function findBalanced(value: string, openIndex: number, open: string, close: string, budget: InlineParseBudget): number {
+function findBalanced(value: string, openIndex: number, open: string, close: string, budget: ScanBudget): number {
   // Reject missing closers with a native search, charging the same shared budget.
   if (findCharacter(value, openIndex + 1, close, budget) === -1) return -1
   let depth = 0
@@ -318,7 +330,7 @@ function findBalanced(value: string, openIndex: number, open: string, close: str
   return -1
 }
 
-function countRun(value: string, index: number, char: string, budget?: InlineParseBudget): number {
+function countRun(value: string, index: number, char: string, budget?: ScanBudget): number {
   let count = 0
   while (value[index + count] === char) {
     if (budget && --budget.scans < 0) break
@@ -327,27 +339,87 @@ function countRun(value: string, index: number, char: string, budget?: InlinePar
   return count
 }
 
-function findClosingRun(value: string, start: number, char: string, count: number, budget: InlineParseBudget): number {
+function findClosingRun(value: string, start: number, count: number, budget: ScanBudget, probe = budget): number {
   let index = start
-  while ((index = findCharacter(value, index, char, budget)) !== -1) {
-    const size = countRun(value, index, char, budget)
+  while ((index = findCharacter(value, index, '`', probe)) !== -1) {
+    const size = countRun(value, index, '`', probe)
+    if (probe.scans < 0) return -1
     if (size === count) return index
     index += size
+    probe = budget
   }
   return -1
 }
 
-function findDelimiter(value: string, start: number, char: string, length: number, budget: InlineParseBudget): number {
+type CodeSpanLookahead = ParseOptions & ScanBudget & { ticks: ScanBudget }
+
+type InlineRange = [start: number, end: number, outer: InlineRange | undefined, link: boolean, image: boolean | undefined]
+
+// Ranges open at the closer the last recursive findDelimiter call returned.
+let closerRange: InlineRange | undefined
+
+function findDelimiter(
+  value: string,
+  start: number,
+  char: string,
+  length: number,
+  budget: InlineParseBudget,
+  codeSpans: CodeSpanLookahead | undefined,
+  range?: InlineRange,
+): number {
   if (char === '~') {
     if (length === 1 && /[\s\d]/.test(value[start]!)) return -1
-  } else if (char === '*' && /\s/.test(value[start]!)) return -1
+  } else if (char === '*' && (/\s/.test(value[start]!)
+    // An opener after a letter or digit cannot precede a code span.
+    || (codeSpans && value[start] === '`' && !canUseUnderscore('`', value[start - length - 1])))) return -1
+  // Scan the label for an emphasis closer, including when a nested link would
+  // reject the outer link. A backtick in the suffix is not a code-span opener.
   for (let index = start; index < value.length; index++) {
     if (--budget.scans < 0) return -1
-    if (value[index] === '\\') {
+    const marker = value[index]
+    if (marker === '\\') {
       index++
       continue
     }
-    if (value[index] !== char) continue
+    if (codeSpans && codeSpans.scans > 0) {
+      // A recursive delimiter match can step past several nested ranges at once.
+      while (range && index > range[1]) range = range[2]
+      const limit = range?.[0] ?? value.length
+      if (index < limit) {
+        if (marker === '`') {
+          const count = countRun(value, index, '`', budget)
+          const ticks = codeSpans.ticks
+          const close = findClosingRun(value, index + count, count, ticks, ticks.scans > 0 ? ticks : budget)
+          index = (close !== -1 && close < limit ? close : index) + count - 1
+          continue
+        }
+        let start = index
+        let end = -1
+        let nestedLink = false
+        if (marker === '<' && codeSpans.allowHtml && !range?.[4]) {
+          end = findInlineHtmlEnd(value, index, codeSpans)
+        } else if (marker === '[' || (marker === '!' && value[index + 1] === '[')) {
+          const image = marker === '!'
+          const bracket = index + Number(image)
+          // Image labels parse without footnotes, like the main parser.
+          const link = (!(image || range?.[4]) && codeSpans.footnoteOrder && value[bracket + 1] === '^'
+            && parseFootnoteReference(value, bracket, { ...codeSpans, footnoteOrder: [], footnoteCounts: {} }, codeSpans))
+            || parseLinkish(value, bracket, codeSpans, codeSpans)
+          if (link) {
+            index = bracket
+            nestedLink = !image
+            if ('label' in link) start = bracket + link.label.length + 2
+            end = link.end - 1
+          }
+        }
+        if (end !== -1 && end < limit) {
+          // A nested link or footnote rejects the parent link, exposing its suffix.
+          if (nestedLink && range?.[3]) range = range[2]
+          range = [start, end, range, nestedLink && start !== index, marker === '!' || range?.[4]]
+        }
+      }
+    }
+    if (marker !== char) continue
     const size = countRun(value, index, char, budget)
     if (size < length) continue
     const before = value[index - 1]!
@@ -360,24 +432,37 @@ function findDelimiter(value: string, start: number, char: string, length: numbe
       if (length === 1 && /\s/.test(before)) return -1
     } else {
       if (size > 1 && length === 1) {
-        const close = findDelimiter(value, index + size, char, size, budget)
+        const close = findDelimiter(value, index + size, char, size, budget, codeSpans, range)
         if (close > index + size) {
           index = close + size - 1
+          range = closerRange
           continue
         }
       }
-      if (char === '*' && (size < 4 || length === 1) && /\s/.test(before)) {
+      // After punctuation, a closer obeys the rule of 3. After a code span it
+      // must also be right-flanking, so it cannot be followed by a letter or digit.
+      // The rule of 3 uses the whole run, including what a recursive match consumed.
+      let from = index
+      while (value[from - 1] === char) from--
+      const outside = value[from - 1]
+      // An escaped asterisk just before the run is literal, not a delimiter.
+      let escape = from
+      while (value[--escape] === '\\') {}
+      if (char === '*' && (size < 4 || length === 1) && (/\s/.test(before) || (codeSpans && (from - escape) % 2
+        && canUseUnderscore(value[index + size], outside)
+        && (canUseUnderscore(outside, value[index + size]) ? length % 3 + (size + index - from) % 3 == 3 : outside === '`')))) {
         index += size - 1
         continue
       }
       if (char === '_' && !canUseUnderscore(before, after)) continue
     }
+    closerRange = range
     return index
   }
   return -1
 }
 
-function findCharacter(value: string, start: number, character: string, budget: InlineParseBudget): number {
+function findCharacter(value: string, start: number, character: string, budget: ScanBudget): number {
   if (budget.scans <= 0) return -1
   const index = value.indexOf(character, start)
   budget.scans -= (index < 0 ? value.length : index + 1) - start

@@ -266,3 +266,163 @@ it('preserves custom inline parser ownership of newline markers', () => {
     markers: '\n', parse: () => ({ length: 1, node: { type: 'text', value: '|' } }),
   } }] })).toBe('<p>a|b</p>')
 })
+
+describe('emphasis closers inside code spans (#41)', () => {
+  it.each([
+    ['*a `*` b*', '<p><em>a <code>*</code> b</em></p>'],
+    ['_a `_` b_', '<p><em>a <code>_</code> b</em></p>'],
+    ['**a `**` b**', '<p><strong>a <code>**</code> b</strong></p>'],
+    ['~~a `~~` b~~', '<p><del>a <code>~~</code> b</del></p>'],
+    ['*a ``x`*`` b*', '<p><em>a <code>x`*</code> b</em></p>'],
+    ['*a \\``b*c` y*', '<p><em>a `<code>b*c</code> y</em></p>'],
+    ['*a [x](/u`v) y* z`*', '<p><em>a <a href="/u&#96;v">x</a> y</em> z`*</p>'],
+    ['*a [x](/u "title`") y* z`*', '<p><em>a <a href="/u" title="title&#96;">x</a> y</em> z`*</p>'],
+    ['*a `b* c', '<p><em>a `b</em> c</p>'],
+    ['*a \\`*` b', '<p><em>a `</em>` b</p>'],
+    ['*a [b* [c](d)](`e`)', '<p><em>a [b</em> <a href="d">c</a>](<code>e</code>)</p>'],
+    ['**a [b** [c](d) `e`](f)', '<p><strong>a [b</strong> <a href="d">c</a> <code>e</code>](f)</p>'],
+  ])('renders %j', (source, expected) => {
+    expect(renderAll(source)).toBe(expected)
+  })
+})
+
+it('keeps a backtick in an HTML attribute out of the code span search', () => {
+  const source = '*a <span title="`"> y* z`*'
+  expect(renderHtml(source, { allowHtml: true })).toBe('<p><em>a <span title="`"> y</em> z`*</p>')
+})
+
+it('keeps a backtick in a tag inside a link label out of the code span search', () => {
+  const source = '*a [b <span title="`"> y* z` T](u)'
+  expect(renderHtml(source, { allowHtml: true })).toBe('<p><em>a [b <span title="`"> y</em> z` T](u)</p>')
+})
+
+it('still finds the closer after a nested link destination containing a backtick', () => {
+  expect(renderAll('*a [b [c](/p`x) y* z` T](u)')).toBe('<p><em>a [b <a href="/p&#96;x">c</a> y</em> z` T](u)</p>')
+})
+
+it('still finds the closer after a footnote inside a link label', () => {
+  const html = renderHtml('*a [b [^n`] y* z` T](u)\n\n[^n`]: Note')
+  expect(html).toContain('<em>a [b <sup>')
+  expect(html).toContain('</sup> y</em> z` T](u)')
+})
+
+it('does not skip a tag without a backtick when looking for an emphasis closer', () => {
+  const source = '*a <b x="*"> `z`'
+  expect(renderHtml(source, { allowHtml: true })).toBe('<p><em>a &lt;b x=&quot;</em>&quot;&gt; <code>z</code></p>')
+})
+
+it('keeps a backtick in a defined footnote label out of the code span search', () => {
+  const html = renderHtml('*a [^x`y] b* `z`\n\n[^x`y]: note')
+  expect(html).toContain('<em>a <sup')
+  expect(html).toContain('</sup> b</em> <code>z</code>')
+})
+
+it('retains the image destination when its alt text looks like a footnote', () => {
+  const source = '*a ![^x](/url`x) y* z`*\n\n[^x]: note'
+  expect(renderAll(source)).toBe('<p><em>a <img src="/url&#96;x" alt="^x"> y</em> z`*</p>')
+})
+
+it('does not probe a footnote when numbering is disabled', () => {
+  expect(parseInline('*a [^x`y] b* `z`', { footnotes: { 'x`y': { label: 'x`y', content: 'note' } } })).toEqual([
+    { type: 'text', value: '*a [^x' },
+    { type: 'inlineCode', value: 'y] b* ' },
+    { type: 'text', value: 'z`' },
+  ])
+})
+
+it('leaves the closer search unchanged when custom inline parsers may consume backticks', () => {
+  const math = { name: 'math', inlineParser: { markers: '$', parse: ({ source, index }: { source: string, index: number }) => {
+    const end = source.indexOf('$', index + 1)
+    return end < 0 ? undefined : { length: end + 1 - index, node: { type: 'inlineCode' as const, value: source.slice(index + 1, end) } }
+  } } }
+  expect(renderHtml('*a $x`y$ b* and `z`', { extensions: [math] })).toBe('<p><em>a <code>x`y</code> b</em> and <code>z</code></p>')
+})
+
+it('keeps parsing later emphasis after unmatched backtick runs', () => {
+  const runs = Array.from({ length: 20 }, (_, index) => '`'.repeat(index + 1) + 'x').join(' ')
+  expect(renderAll(`*a ${runs} z* **done**`)).toBe(`<p><em>a ${runs} z</em> <strong>done</strong></p>`)
+})
+
+it('still recognizes a later code span after unmatched backtick runs', () => {
+  const runs = Array.from({ length: 20 }, (_, index) => '`'.repeat(index + 2) + 'x').join(' ')
+  const prose = 'this is ordinary text '.repeat(16).trimEnd()
+  expect(renderAll(`*a ${runs} z* ${prose} **later \`**\` done**`)).toBe(
+    `<p><em>a ${runs} z</em> ${prose} <strong>later <code>**</code> done</strong></p>`,
+  )
+})
+
+it.each(['!', '\\!'])('keeps a defined footnote after a literal %s inside emphasis', (bang) => {
+  const source = '*a ' + bang + '[^x`y] b* `z`\n\n[^x`y]: note'
+  const html = renderHtml(source)
+  expect(html).toContain('<em>a !<sup>')
+  expect(html).toContain('</sup> b</em> <code>z</code>')
+})
+
+it('keeps code spans active after a rejected outer link', () => {
+  expect(renderAll('*a [b [c](d)](q`r) s` t* u`v`')).toBe(
+    '<p><em>a [b <a href="d">c</a>](q<code>r) s</code> t</em> u<code>v</code></p>',
+  )
+})
+
+it('still recognizes link metadata after unmatched backticks consume the lookahead budget', () => {
+  const runs = Array.from({ length: 20 }, (_, index) => '`'.repeat(index + 2) + 'x').join(' ')
+  const prose = 'this is ordinary text '.repeat(16).trimEnd()
+  const source = '*a ' + runs + ' z* ' + prose + ' *later [x](u`v) b* `z`'
+  expect(renderAll(source)).toContain('<em>later <a href="u&#96;v">x</a> b</em> <code>z</code>')
+})
+
+it.each(['[x ', '[x]( '])('keeps later emphasis after unmatched %j brackets use up the lookahead', (bracket) => {
+  const source = '*a ' + bracket.repeat(16) + 'z* *later [x](u`v) b* `z`'
+  expect(renderAll(source)).toContain('<em>later <a href="u&#96;v">x</a> b</em> <code>z</code>')
+})
+
+it.each([
+  '*a ![[x [^n]](q`r) t* s`](u)\n\n[^n]: note',
+  '*a ![b [c [^n]](q`r) t* s`](u)](v)\n\n[^n]: note',
+])('does not probe footnotes inside image labels for %j', (source) => {
+  expect(renderHtml(source)).toContain('](q`r) t</em> s`](u)')
+})
+
+it('keeps emphasis closers visible when an image label contains an HTML-like tag', () => {
+  const source = '*a ![b <i x="`"> c` d* e`f](u)'
+  expect(renderHtml(source, { allowHtml: true })).toBe('<p><em>a ![b <i x="`"> c` d</em> e`f](u)</p>')
+})
+
+it.each([
+  ['*a ![[x**](v)](u) y**`c` b* `z`', '<p><em>a <img src="u" alt="x**"> y**<code>c</code> b</em> <code>z</code></p>'],
+  ['*a [x](u**q`r) s** t* `z`', '<p><em>a <a href="u**q&#96;r">x</a> s** t</em> <code>z</code></p>'],
+  ['*a **[x** y](u`v) b* `z`', '<p><em>a <strong>[x</strong> y](u`v) b</em> <code>z</code></p>'],
+  ['*a [**x](u`v)** b* `z`', '<p><em>a <a href="u&#96;v">**x</a>** b</em> <code>z</code></p>'],
+])('keeps link ranges in step with nested delimiter matches for %j', (source, expected) => {
+  expect(renderAll(source)).toBe(expected)
+})
+
+it.each([
+  ['*a `**`**b*', '<p><em>a <code>**</code>**b</em></p>'],
+  ['*a `uu**u`**)![ u b* `z`', '<p><em>a <code>uu**u</code>**)![ u b</em> <code>z</code></p>'],
+  ['*a _**_)`) b** `z`', '<p>*a <em>**</em>)<code>) b** </code>z`</p>'],
+  ['*a `x`* b', '<p><em>a <code>x</code></em> b</p>'],
+  ['*a `x`*', '<p><em>a <code>x</code></em></p>'],
+  ['*a (_****[![``***` b* `z`', '<p><em>a (_</em><em><strong>[![``</strong></em><code>b*</code>z`</p>'],
+  ['*a **x****! `z`', '<p><em>a <strong>x</strong></em>*! <code>z</code></p>'],
+])('keeps literal delimiters that cannot close after punctuation for %j', (source, expected) => {
+  expect(renderAll(source)).toBe(expected)
+})
+
+it.each([
+  ['a*`**`**', '<p>a*<code>**</code>**</p>'],
+  ['*a `*` b*', '<p><em>a <code>*</code> b</em></p>'],
+])('keeps asterisks that cannot open before a code span literal for %j', (source, expected) => {
+  expect(renderAll(source)).toBe(expected)
+})
+
+it.each([
+  ['**\\****! `z`', '<strong>*</strong>*!'],
+  ['*a \\**! `z`', '<em>a *</em>!'],
+  ['**a\\****! `z`', '<strong>a*</strong>*!'],
+  ['*a\\***! `z`', '<em>a*</em>*!'],
+  ['**a\\\\****! `z`', '<strong>a\\</strong>**!'],
+  ['*a\\\\\\***! `z`', '<em>a\\*</em>*!'],
+])('does not count an escaped asterisk in the closing run for %j', (source, expected) => {
+  expect(renderAll(source)).toBe(`<p>${expected} <code>z</code></p>`)
+})
