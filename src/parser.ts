@@ -256,6 +256,9 @@ function createBlockParser(
           itemLines.push(stripIndent(line, marker.contentIndent))
           cursor++
         } else {
+          // A dedented marker for a different list ends this item even when
+          // its number would not interrupt an ordinary paragraph.
+          if (nextMarker && nextMarker.indent < baseIndent && nextMarker.marker !== first.marker) break
           if (isBlockStart(line, next())) break
           itemLines.push(line.trimStart())
           cursor++

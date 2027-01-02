@@ -266,3 +266,13 @@ it('preserves custom inline parser ownership of newline markers', () => {
     markers: '\n', parse: () => ({ length: 1, node: { type: 'text', value: '|' } }),
   } }] })).toBe('<p>a|b</p>')
 })
+
+it.each([
+  ['1. a\n  - b\n2. c', '<ol><li>a</li></ol><ul><li>b</li></ul><ol start="2"><li>c</li></ol>'],
+  ['   - a\n 2. b', '<ul><li>a</li></ul><ol start="2"><li>b</li></ol>'],
+  ['- a\n    - b\n  2. c', '<ul><li>a<ul><li>b</li></ul><ol start="2"><li>c</li></ol></li></ul>'],
+  ['1. a\n   - b\n2. c', '<ol><li>a<ul><li>b</li></ul></li><li>c</li></ol>'],
+  ['text\n2. c', '<p>text\n2. c</p>'],
+])('keeps list markers at their own indentation in %j (#66)', (source, expected) => {
+  expect(normalizeStaticMarkup(renderAll(source))).toBe(normalizeStaticMarkup(expected))
+})
