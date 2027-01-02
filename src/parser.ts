@@ -256,6 +256,15 @@ function createBlockParser(
           itemLines.push(stripIndent(line, marker.contentIndent))
           cursor++
         } else {
+          // A dedented marker for a different list ends this item even when
+          // its number would not interrupt an ordinary paragraph. Only compare
+          // space counts here, since a tab can span more than one column.
+          if (
+            nextMarker &&
+            nextMarker.indent < baseIndent &&
+            nextMarker.marker !== first.marker &&
+            nextMarker.indent === leadingSpaces(line)
+          ) break
           if (isBlockStart(line, next())) break
           itemLines.push(line.trimStart())
           cursor++
