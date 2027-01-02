@@ -1,5 +1,11 @@
 # @tanstack/markdown
 
+## 1.2.6
+
+### Patch Changes
+
+- 5b106e5: Keep a numbered list after an indented bullet list separate instead of swallowing the number into the last bullet (#66).
+
 ## 1.2.5
 
 ### Patch Changes

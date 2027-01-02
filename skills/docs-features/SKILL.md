@@ -9,7 +9,7 @@ description: >
 metadata:
   type: core
   library: '@tanstack/markdown'
-  library_version: '1.2.5'
+  library_version: '1.2.6'
 requires:
   - 'render-markdown'
 sources:
