@@ -273,6 +273,8 @@ it.each([
   ['- a\n    - b\n  2. c', '<ul><li>a<ul><li>b</li></ul><ol start="2"><li>c</li></ol></li></ul>'],
   ['1. a\n   - b\n2. c', '<ol><li>a<ul><li>b</li></ul></li><li>c</li></ol>'],
   ['text\n2. c', '<p>text\n2. c</p>'],
+  ['  - item\n\t2. next', '<ul><li>item\n2. next</li></ul>'],
+  ['  - item\n    2. next', '<ul><li>item\n2. next</li></ul>'],
 ])('keeps list markers at their own indentation in %j (#66)', (source, expected) => {
   expect(normalizeStaticMarkup(renderAll(source))).toBe(normalizeStaticMarkup(expected))
 })
